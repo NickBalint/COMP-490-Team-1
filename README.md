@@ -1,4 +1,4 @@
-# fitness_app
+# iFitness
 
 A new Flutter project.
 
