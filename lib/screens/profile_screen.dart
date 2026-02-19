@@ -32,7 +32,7 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       child: Center(
                         child: Text(
-                          user?.username.substring(0, 1).toUpperCase() ?? 'U',
+                          user?.email.substring(0, 1).toUpperCase() ?? 'U',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 40,
@@ -43,7 +43,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      user?.username ?? 'User',
+                      user?.email ?? 'User',
                       style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
@@ -127,7 +127,7 @@ class ProfileScreen extends StatelessWidget {
                     trailing: Switch(
                       value: true,
                       onChanged: (_) {},
-                      activeColor: AppTheme.primaryColor,
+                      activeThumbColor: AppTheme.primaryColor,
                     ),
                     onTap: () {},
                   ),
@@ -137,7 +137,7 @@ class ProfileScreen extends StatelessWidget {
                     trailing: Switch(
                       value: false,
                       onChanged: (_) {},
-                      activeColor: AppTheme.primaryColor,
+                      activeThumbColor: AppTheme.primaryColor,
                     ),
                     onTap: () {},
                   ),
@@ -334,8 +334,9 @@ class ProfileScreen extends StatelessWidget {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                context.read<AuthService>().logOut();
+              onPressed: () async {
+                await context.read<AuthService>().logOut();
+                if (!context.mounted) return;
                 Navigator.of(context).pushAndRemoveUntil(
                   MaterialPageRoute(builder: (_) => const LoginScreen()),
                   (route) => false,

@@ -14,24 +14,45 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _usernameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   String? _errorMessage;
+  bool _isLoading = false;
 
   @override
   void dispose() {
-    _usernameController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
+    if (_isLoading) return;
+
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'Please fill in all fields';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
     final authService = context.read<AuthService>();
-    final success = authService.logIn(
-      _usernameController.text.trim(),
-      _passwordController.text,
-    );
+    final success = await authService.logIn(email, password);
+
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = false;
+    });
 
     if (success) {
       final user = authService.currentUser;
@@ -46,7 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } else {
       setState(() {
-        _errorMessage = 'Invalid username or password';
+        _errorMessage = authService.errorMessage ?? 'Login failed';
       });
     }
   }
@@ -117,15 +138,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
               ],
-              // Username field
+              // Email field
               TextField(
-                controller: _usernameController,
+                controller: _emailController,
                 decoration: const InputDecoration(
-                  labelText: 'Username',
-                  prefixIcon: Icon(Icons.person_outline),
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.email_outlined),
                 ),
+                keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() => _errorMessage = null),
+                enabled: !_isLoading,
               ),
               const SizedBox(height: 16),
               // Password field
@@ -145,12 +168,22 @@ class _LoginScreenState extends State<LoginScreen> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _handleLogin(),
                 onChanged: (_) => setState(() => _errorMessage = null),
+                enabled: !_isLoading,
               ),
               const SizedBox(height: 32),
               // Login button
               ElevatedButton(
-                onPressed: _handleLogin,
-                child: const Text('Log In'),
+                onPressed: _isLoading ? null : _handleLogin,
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Log In'),
               ),
               const SizedBox(height: 24),
               // Sign up link
@@ -162,11 +195,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(color: AppTheme.textSecondary),
                   ),
                   TextButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const SignUpScreen()),
-                      );
-                    },
+                    onPressed: _isLoading
+                        ? null
+                        : () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const SignUpScreen()),
+                            );
+                          },
                     child: const Text(
                       'Sign Up',
                       style: TextStyle(

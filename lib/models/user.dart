@@ -1,6 +1,6 @@
 class User {
-  final String username;
-  final String password;
+  final String uid;
+  final String email;
   String? fitnessLevel;
   List<String>? equipment;
   bool hasCompletedSetup;
@@ -9,8 +9,8 @@ class User {
   int caloriesBurned;
 
   User({
-    required this.username,
-    required this.password,
+    required this.uid,
+    required this.email,
     this.fitnessLevel,
     this.equipment,
     this.hasCompletedSetup = false,
@@ -20,8 +20,8 @@ class User {
   });
 
   User copyWith({
-    String? username,
-    String? password,
+    String? uid,
+    String? email,
     String? fitnessLevel,
     List<String>? equipment,
     bool? hasCompletedSetup,
@@ -30,14 +30,44 @@ class User {
     int? caloriesBurned,
   }) {
     return User(
-      username: username ?? this.username,
-      password: password ?? this.password,
+      uid: uid ?? this.uid,
+      email: email ?? this.email,
       fitnessLevel: fitnessLevel ?? this.fitnessLevel,
       equipment: equipment ?? this.equipment,
       hasCompletedSetup: hasCompletedSetup ?? this.hasCompletedSetup,
       workoutsCompleted: workoutsCompleted ?? this.workoutsCompleted,
       streakDays: streakDays ?? this.streakDays,
       caloriesBurned: caloriesBurned ?? this.caloriesBurned,
+    );
+  }
+
+  /// Convert User to a Map for Firestore storage.
+  Map<String, dynamic> toMap() {
+    return {
+      'uid': uid,
+      'email': email,
+      'fitnessLevel': fitnessLevel,
+      'equipment': equipment,
+      'hasCompletedSetup': hasCompletedSetup,
+      'workoutsCompleted': workoutsCompleted,
+      'streakDays': streakDays,
+      'caloriesBurned': caloriesBurned,
+    };
+  }
+
+  /// Create a User from a Firestore document map.
+  factory User.fromMap(Map<String, dynamic> map) {
+    return User(
+      uid: map['uid'] ?? '',
+      email: map['email'] ?? '',
+      fitnessLevel: map['fitnessLevel'],
+      equipment: map['equipment'] != null
+          ? List<String>.from(map['equipment'])
+          : null,
+      hasCompletedSetup: map['hasCompletedSetup'] ?? false,
+      workoutsCompleted: map['workoutsCompleted'] ?? 0,
+      streakDays: map['streakDays'] ?? 0,
+      caloriesBurned: map['caloriesBurned'] ?? 0,
     );
   }
 }

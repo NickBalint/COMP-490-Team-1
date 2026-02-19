@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import 'setup_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -11,29 +12,31 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  final _usernameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   String? _errorMessage;
-  bool _isSuccess = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
-    _usernameController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
   }
 
-  void _handleSignUp() {
-    final username = _usernameController.text.trim();
+  Future<void> _handleSignUp() async {
+    if (_isLoading) return;
+
+    final email = _emailController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
     // Basic validation
-    if (username.isEmpty || password.isEmpty) {
+    if (email.isEmpty || password.isEmpty) {
       setState(() {
         _errorMessage = 'Please fill in all fields';
       });
@@ -47,30 +50,35 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
 
-    if (password.length < 4) {
+    if (password.length < 6) {
       setState(() {
-        _errorMessage = 'Password must be at least 4 characters';
+        _errorMessage = 'Password must be at least 6 characters';
       });
       return;
     }
 
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
     final authService = context.read<AuthService>();
-    final success = authService.signUp(username, password);
+    final success = await authService.signUp(email, password);
+
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = false;
+    });
 
     if (success) {
-      setState(() {
-        _isSuccess = true;
-        _errorMessage = null;
-      });
-      // Navigate back to login after short delay
-      Future.delayed(const Duration(seconds: 2), () {
-        if (mounted) {
-          Navigator.of(context).pop();
-        }
-      });
+      // Account created and auto-logged in — go to setup
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const SetupScreen()),
+      );
     } else {
       setState(() {
-        _errorMessage = 'Username already exists';
+        _errorMessage = authService.errorMessage ?? 'Sign up failed';
       });
     }
   }
@@ -111,31 +119,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 48),
-              // Success message
-              if (_isSuccess) ...[
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.secondaryColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.check_circle, color: AppTheme.secondaryColor),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Account created successfully! Redirecting to login...',
-                          style: TextStyle(color: AppTheme.secondaryColor),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-              ],
               // Error message
-              if (_errorMessage != null && !_isSuccess) ...[
+              if (_errorMessage != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -157,16 +142,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
                 const SizedBox(height: 24),
               ],
-              // Username field
+              // Email field
               TextField(
-                controller: _usernameController,
+                controller: _emailController,
                 decoration: const InputDecoration(
-                  labelText: 'Username',
-                  prefixIcon: Icon(Icons.person_outline),
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.email_outlined),
                 ),
+                keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() => _errorMessage = null),
-                enabled: !_isSuccess,
+                enabled: !_isLoading,
               ),
               const SizedBox(height: 16),
               // Password field
@@ -185,7 +171,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() => _errorMessage = null),
-                enabled: !_isSuccess,
+                enabled: !_isLoading,
               ),
               const SizedBox(height: 16),
               // Confirm password field
@@ -205,13 +191,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _handleSignUp(),
                 onChanged: (_) => setState(() => _errorMessage = null),
-                enabled: !_isSuccess,
+                enabled: !_isLoading,
               ),
               const SizedBox(height: 32),
               // Sign up button
               ElevatedButton(
-                onPressed: _isSuccess ? null : _handleSignUp,
-                child: const Text('Create Account'),
+                onPressed: _isLoading ? null : _handleSignUp,
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Create Account'),
               ),
               const SizedBox(height: 24),
               // Login link

@@ -38,7 +38,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          user?.username ?? 'Athlete',
+                          user?.email ?? 'Athlete',
                           style: const TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.bold,

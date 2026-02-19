@@ -46,7 +46,7 @@ class _SetupScreenState extends State<SetupScreen> {
     {'name': 'Exercise Bike', 'icon': Icons.pedal_bike},
   ];
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     if (_selectedFitnessLevel == null || _selectedEquipment.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -58,10 +58,12 @@ class _SetupScreenState extends State<SetupScreen> {
     }
 
     final authService = context.read<AuthService>();
-    authService.completeSetup(
+    await authService.completeSetup(
       fitnessLevel: _selectedFitnessLevel!,
       equipment: _selectedEquipment.toList(),
     );
+
+    if (!mounted) return;
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
