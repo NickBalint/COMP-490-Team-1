@@ -13,7 +13,37 @@ class AuthService extends ChangeNotifier {
 
   User? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
+  bool get isInitialized => _initialized;
   String? get errorMessage => _errorMessage;
+  bool _initialized = false;
+
+  /// Checks if a user is already signed in (persisted session).
+  /// Call this once at app startup.
+  Future<void> init() async {
+    final firebaseUser = _firebaseAuth.currentUser;
+    if (firebaseUser != null) {
+      // User session persisted — fetch profile from Firestore
+      try {
+        final doc = await _firestore
+            .collection('users')
+            .doc(firebaseUser.uid)
+            .get();
+
+        if (doc.exists) {
+          _currentUser = User.fromMap(doc.data()!);
+        } else {
+          _currentUser = User(
+            uid: firebaseUser.uid,
+            email: firebaseUser.email ?? '',
+          );
+        }
+      } catch (e) {
+        debugPrint('Error restoring user session: $e');
+      }
+    }
+    _initialized = true;
+    notifyListeners();
+  }
 
   /// Sign up with email and password.
   /// Creates a Firebase Auth user and a Firestore user document.
@@ -157,9 +187,6 @@ class AuthService extends ChangeNotifier {
         fitnessLevel: fitnessLevel,
         equipment: equipment,
         hasCompletedSetup: true,
-        workoutsCompleted: 3, // Mock initial data
-        streakDays: 5,
-        caloriesBurned: 1250,
       );
 
       // Update Firestore
@@ -172,25 +199,17 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  /// Update user stats in Firestore.
-  Future<void> updateStats({
-    int? workoutsCompleted,
-    int? streakDays,
-    int? caloriesBurned,
-  }) async {
-    if (_currentUser != null) {
-      _currentUser = _currentUser!.copyWith(
-        workoutsCompleted: workoutsCompleted ?? _currentUser!.workoutsCompleted,
-        streakDays: streakDays ?? _currentUser!.streakDays,
-        caloriesBurned: caloriesBurned ?? _currentUser!.caloriesBurned,
-      );
+  /// Re-fetch the user document from Firestore to get latest stats.
+  Future<void> refreshUser() async {
+    if (_currentUser == null) return;
 
-      // Update Firestore
-      await _firestore
-          .collection('users')
-          .doc(_currentUser!.uid)
-          .update(_currentUser!.toMap());
+    final doc = await _firestore
+        .collection('users')
+        .doc(_currentUser!.uid)
+        .get();
 
+    if (doc.exists) {
+      _currentUser = User.fromMap(doc.data()!);
       notifyListeners();
     }
   }

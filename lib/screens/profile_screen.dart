@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
+import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/equipment_icons.dart';
 import 'login_screen.dart';
+import 'setup_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -10,9 +13,12 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthService>().currentUser;
+    final workoutService = context.watch<WorkoutService>();
+    final plan = workoutService.activePlan;
 
-    return Scaffold(
-      body: SafeArea(
+    return Container(
+      color: AppTheme.backgroundColor,
+      child: SafeArea(
         child: SingleChildScrollView(
           child: Column(
             children: [
@@ -45,10 +51,11 @@ class ProfileScreen extends StatelessWidget {
                     Text(
                       user?.email ?? 'User',
                       style: const TextStyle(
-                        fontSize: 24,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: AppTheme.textPrimary,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -58,117 +65,107 @@ class ProfileScreen extends StatelessWidget {
                         color: AppTheme.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    // Stats row
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 20),
-                      decoration: AppTheme.cardDecoration,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _buildStatColumn(
-                            '${user?.workoutsCompleted ?? 0}',
-                            'Workouts',
-                          ),
-                          Container(
-                            width: 1,
-                            height: 40,
-                            color: Colors.grey.shade200,
-                          ),
-                          _buildStatColumn(
-                            '${user?.streakDays ?? 0}',
-                            'Day Streak',
-                          ),
-                          Container(
-                            width: 1,
-                            height: 40,
-                            color: Colors.grey.shade200,
-                          ),
-                          _buildStatColumn(
-                            '${user?.caloriesBurned ?? 0}',
-                            'Calories',
-                          ),
-                        ],
-                      ),
-                    ),
+                    const SizedBox(height: 8),
                   ],
                 ),
               ),
               const SizedBox(height: 32),
-              // Settings sections
+
+              // Current Plan info
+              if (plan != null)
+                _buildSettingsSection(
+                  'Current Plan',
+                  [
+                    _SettingItem(
+                      icon: Icons.auto_awesome,
+                      title: plan.name,
+                      subtitle:
+                          '${plan.workouts.length} workouts/week • ${plan.fitnessLevel}',
+                      onTap: () {},
+                    ),
+                    _SettingItem(
+                      icon: Icons.refresh,
+                      title: 'Generate New Plan',
+                      subtitle: 'Change equipment or fitness level',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const SetupScreen()),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+
+              // Equipment
+              if (user?.equipment != null && user!.equipment!.isNotEmpty)
+                _buildSettingsSection(
+                  'My Equipment',
+                  user.equipment!
+                      .map((eq) => _SettingItem(
+                            icon: EquipmentIcons.getIcon(eq),
+                            title: eq,
+                            onTap: () {},
+                          ))
+                      .toList(),
+                ),
+
+              // Account
               _buildSettingsSection(
                 'Account',
                 [
                   _SettingItem(
                     icon: Icons.person_outline,
                     title: 'Edit Profile',
-                    onTap: () => _showPlaceholderSnackbar(context, 'Edit Profile'),
+                    onTap: () =>
+                        _showPlaceholderSnackbar(context, 'Edit Profile'),
                   ),
                   _SettingItem(
-                    icon: Icons.fitness_center,
-                    title: 'Fitness Goals',
-                    subtitle: user?.fitnessLevel,
-                    onTap: () => _showPlaceholderSnackbar(context, 'Fitness Goals'),
-                  ),
-                  _SettingItem(
-                    icon: Icons.inventory_2_outlined,
-                    title: 'My Equipment',
-                    subtitle: user?.equipment?.take(2).join(', '),
-                    onTap: () => _showPlaceholderSnackbar(context, 'My Equipment'),
+                    icon: Icons.history,
+                    title: 'Workout History',
+                    onTap: () => _showWorkoutHistory(context),
                   ),
                 ],
               ),
+
+              // Preferences
               _buildSettingsSection(
                 'Preferences',
                 [
                   _SettingItem(
                     icon: Icons.notifications_outlined,
                     title: 'Notifications',
-                    trailing: Switch(
-                      value: true,
-                      onChanged: (_) {},
-                      activeThumbColor: AppTheme.primaryColor,
-                    ),
-                    onTap: () {},
+                    onTap: () =>
+                        _showPlaceholderSnackbar(context, 'Notifications'),
                   ),
                   _SettingItem(
                     icon: Icons.dark_mode_outlined,
                     title: 'Dark Mode',
-                    trailing: Switch(
-                      value: false,
-                      onChanged: (_) {},
-                      activeThumbColor: AppTheme.primaryColor,
-                    ),
-                    onTap: () {},
-                  ),
-                  _SettingItem(
-                    icon: Icons.language_outlined,
-                    title: 'Language',
-                    subtitle: 'English',
-                    onTap: () => _showPlaceholderSnackbar(context, 'Language'),
+                    onTap: () =>
+                        _showPlaceholderSnackbar(context, 'Dark Mode'),
                   ),
                 ],
               ),
+
+              // Support
               _buildSettingsSection(
                 'Support',
                 [
                   _SettingItem(
                     icon: Icons.help_outline,
                     title: 'Help Center',
-                    onTap: () => _showPlaceholderSnackbar(context, 'Help Center'),
+                    onTap: () =>
+                        _showPlaceholderSnackbar(context, 'Help Center'),
                   ),
                   _SettingItem(
                     icon: Icons.privacy_tip_outlined,
                     title: 'Privacy Policy',
-                    onTap: () => _showPlaceholderSnackbar(context, 'Privacy Policy'),
-                  ),
-                  _SettingItem(
-                    icon: Icons.description_outlined,
-                    title: 'Terms of Service',
-                    onTap: () => _showPlaceholderSnackbar(context, 'Terms of Service'),
+                    onTap: () =>
+                        _showPlaceholderSnackbar(context, 'Privacy Policy'),
                   ),
                 ],
               ),
+
               const SizedBox(height: 16),
               // Logout button
               Padding(
@@ -177,7 +174,8 @@ class ProfileScreen extends StatelessWidget {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () => _handleLogout(context),
-                    icon: const Icon(Icons.logout, color: AppTheme.accentColor),
+                    icon:
+                        const Icon(Icons.logout, color: AppTheme.accentColor),
                     label: const Text(
                       'Log Out',
                       style: TextStyle(color: AppTheme.accentColor),
@@ -192,7 +190,7 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 16),
               // App version
               const Text(
-                'Version 1.0.0',
+                'iFitness v1.0.0',
                 style: TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 12,
@@ -203,29 +201,6 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildStatColumn(String value, String label) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.primaryColor,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppTheme.textSecondary,
-          ),
-        ),
-      ],
     );
   }
 
@@ -258,7 +233,7 @@ class ProfileScreen extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryColor.withOpacity(0.1),
+                        color: AppTheme.primaryColor.withAlpha(25),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
@@ -284,11 +259,10 @@ class ProfileScreen extends StatelessWidget {
                             ),
                           )
                         : null,
-                    trailing: item.trailing ??
-                        const Icon(
-                          Icons.chevron_right,
-                          color: AppTheme.textSecondary,
-                        ),
+                    trailing: const Icon(
+                      Icons.chevron_right,
+                      color: AppTheme.textSecondary,
+                    ),
                     onTap: item.onTap,
                   ),
                   if (index < items.length - 1)
@@ -312,9 +286,129 @@ class ProfileScreen extends StatelessWidget {
       SnackBar(
         content: Text('$feature - Coming soon!'),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         backgroundColor: AppTheme.primaryColor,
       ),
+    );
+  }
+
+  void _showWorkoutHistory(BuildContext context) async {
+    final sessions =
+        await context.read<WorkoutService>().getSessionHistory(limit: 30);
+
+    if (!context.mounted) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.6,
+          maxChildSize: 0.9,
+          builder: (context, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Workout History',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (sessions.isEmpty)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Text(
+                          'No workouts yet. Start your first workout!',
+                          style: TextStyle(color: AppTheme.textSecondary),
+                        ),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: ListView.builder(
+                        controller: scrollController,
+                        itemCount: sessions.length,
+                        itemBuilder: (context, index) {
+                          final s = sessions[index];
+                          final date = s.startedAt;
+                          final dateStr =
+                              '${date.month}/${date.day}/${date.year}';
+                          final duration = s.isCompleted
+                              ? '${s.durationMinutes} min'
+                              : '--';
+
+                          IconData statusIcon;
+                          Color statusColor;
+                          String statusLabel;
+                          if (s.isCompleted) {
+                            statusIcon = Icons.check_circle;
+                            statusColor = AppTheme.secondaryColor;
+                            statusLabel = 'Done';
+                          } else if (s.isSkipped) {
+                            statusIcon = Icons.skip_next;
+                            statusColor = AppTheme.accentColor;
+                            statusLabel = 'Skipped';
+                          } else if (s.isPaused) {
+                            statusIcon = Icons.pause_circle_outline;
+                            statusColor = Colors.orange;
+                            statusLabel = 'Paused';
+                          } else if (s.isActive) {
+                            statusIcon = Icons.play_circle_outline;
+                            statusColor = AppTheme.primaryColor;
+                            statusLabel = 'Active';
+                          } else {
+                            statusIcon = Icons.cancel_outlined;
+                            statusColor = AppTheme.accentColor;
+                            statusLabel = 'Stopped';
+                          }
+
+                          return ListTile(
+                            leading: Icon(
+                              statusIcon,
+                              color: statusColor,
+                            ),
+                            title: Text(s.workoutName),
+                            subtitle: Text('$dateStr • $statusLabel'),
+                            trailing: Text(
+                              duration,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -358,14 +452,12 @@ class _SettingItem {
   final IconData icon;
   final String title;
   final String? subtitle;
-  final Widget? trailing;
   final VoidCallback onTap;
 
   _SettingItem({
     required this.icon,
     required this.title,
     this.subtitle,
-    this.trailing,
     required this.onTap,
   });
 }

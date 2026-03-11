@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/models.dart';
+import '../services/ai_workout_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
 import 'main_navigation.dart';
@@ -23,6 +25,9 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
   bool _isLoading = true;
+  bool _isSaving = false;
+  String? _error;
+  String _source = 'ai';
   List<Workout> _workouts = [];
 
   @override
@@ -36,19 +41,76 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
       CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
     );
 
-    // Simulate AI generating workout plan
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _workouts = WorkoutService.generateWorkoutPlan(
-            widget.fitnessLevel,
-            widget.equipment,
-          );
-          _isLoading = false;
-        });
-        _animationController.forward();
-      }
+    _generatePlan();
+  }
+
+  Future<void> _generatePlan() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
     });
+
+    try {
+      final workouts = await AIWorkoutService.generateWorkoutPlan(
+        fitnessLevel: widget.fitnessLevel,
+        equipment: widget.equipment,
+      );
+      if (!mounted) return;
+      setState(() {
+        _workouts = workouts;
+        _source = 'ai';
+        _isLoading = false;
+      });
+      _animationController.forward();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _workouts = WorkoutService.getFallbackWorkouts(
+          widget.fitnessLevel,
+          widget.equipment,
+        );
+        _source = 'fallback';
+        _error = e.toString();
+        _isLoading = false;
+      });
+      _animationController.forward();
+    }
+  }
+
+  Future<void> _savePlanAndContinue() async {
+    setState(() => _isSaving = true);
+
+    final plan = WorkoutPlan(
+      id: '',
+      name: 'AI Workout Plan',
+      createdAt: DateTime.now(),
+      fitnessLevel: widget.fitnessLevel,
+      equipment: widget.equipment,
+      isActive: true,
+      source: _source,
+      workouts: _workouts,
+    );
+
+    try {
+      await context.read<WorkoutService>().savePlan(plan);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to save plan: $e'),
+          backgroundColor: AppTheme.accentColor,
+        ),
+      );
+      setState(() => _isSaving = false);
+      return;
+    }
+
+    if (!mounted) return;
+
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const MainNavigation()),
+      (route) => false,
+    );
   }
 
   @override
@@ -92,10 +154,20 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
           ),
           const SizedBox(height: 12),
           const Text(
-            'Our AI is crafting a personalized\nworkout plan just for you...',
+            'Our AI is analyzing your profile and\ncrafting a personalized workout plan...',
             style: TextStyle(
               fontSize: 16,
               color: AppTheme.textSecondary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${widget.fitnessLevel} • ${widget.equipment.join(", ")}',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.primaryColor.withAlpha(180),
+              fontWeight: FontWeight.w500,
             ),
             textAlign: TextAlign.center,
           ),
@@ -124,6 +196,42 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Error banner if AI failed
+                  if (_error != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.orange.shade200),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.info_outline,
+                              color: Colors.orange.shade700, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'AI generation unavailable — showing a starter plan instead.',
+                              style: TextStyle(
+                                color: Colors.orange.shade800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              _animationController.reset();
+                              _generatePlan();
+                            },
+                            child: const Text('Retry',
+                                style: TextStyle(fontSize: 13)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   // Success header
                   Center(
                     child: Container(
@@ -133,18 +241,20 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                         gradient: AppTheme.accentGradient,
                         borderRadius: BorderRadius.circular(40),
                       ),
-                      child: const Icon(
-                        Icons.check,
+                      child: Icon(
+                        _error != null ? Icons.fitness_center : Icons.check,
                         size: 40,
                         color: Colors.white,
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const Center(
+                  Center(
                     child: Text(
-                      'Your Plan is Ready!',
-                      style: TextStyle(
+                      _error != null
+                          ? 'Your Starter Plan'
+                          : 'Your Plan is Ready!',
+                      style: const TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
                         color: AppTheme.textPrimary,
@@ -154,7 +264,9 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                   const SizedBox(height: 8),
                   Center(
                     child: Text(
-                      'Based on your ${widget.fitnessLevel.toLowerCase()} fitness level',
+                      _error != null
+                          ? 'Based on your ${widget.fitnessLevel.toLowerCase()} fitness level'
+                          : 'AI-personalized for your ${widget.fitnessLevel.toLowerCase()} level',
                       style: const TextStyle(
                         fontSize: 16,
                         color: AppTheme.textSecondary,
@@ -171,10 +283,8 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                       children: [
                         const Row(
                           children: [
-                            Icon(
-                              Icons.calendar_today,
-                              color: AppTheme.primaryColor,
-                            ),
+                            Icon(Icons.calendar_today,
+                                color: AppTheme.primaryColor),
                             SizedBox(width: 12),
                             Text(
                               'Weekly Plan',
@@ -190,7 +300,8 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildStatItem('${_workouts.length}', 'Workouts'),
+                            _buildStatItem(
+                                '${_workouts.length}', 'Workouts'),
                             _buildStatItem(
                               '${_workouts.fold(0, (sum, w) => sum + w.durationMinutes)}',
                               'Minutes',
@@ -215,27 +326,30 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                   ),
                   const SizedBox(height: 16),
                   // Workout list
-                  ..._workouts.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final workout = entry.value;
-                    return _buildWorkoutCard(workout, 'Day ${index + 1}');
+                  ..._workouts.map((workout) {
+                    return _buildWorkoutCard(workout);
                   }),
                 ],
               ),
             ),
           ),
-          // Continue button
+          // Save & Continue button
           Padding(
             padding: const EdgeInsets.all(24),
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(builder: (_) => const MainNavigation()),
-                  );
-                },
-                child: const Text('Start Your Journey'),
+                onPressed: _isSaving ? null : _savePlanAndContinue,
+                child: _isSaving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Start Your Journey'),
               ),
             ),
           ),
@@ -267,7 +381,8 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
     );
   }
 
-  Widget _buildWorkoutCard(Workout workout, String dayLabel) {
+  Widget _buildWorkoutCard(Workout workout) {
+    final dayLabel = workout.dayOfWeek ?? '';
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -278,7 +393,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
+              color: AppTheme.primaryColor.withAlpha(25),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Center(
@@ -313,32 +428,22 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(
-                      Icons.timer_outlined,
-                      size: 14,
-                      color: Colors.grey.shade600,
-                    ),
+                    Icon(Icons.timer_outlined,
+                        size: 14, color: Colors.grey.shade600),
                     const SizedBox(width: 4),
                     Text(
                       '${workout.durationMinutes} min',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
+                      style:
+                          TextStyle(fontSize: 12, color: Colors.grey.shade600),
                     ),
                     const SizedBox(width: 12),
-                    Icon(
-                      Icons.local_fire_department,
-                      size: 14,
-                      color: Colors.grey.shade600,
-                    ),
+                    Icon(Icons.local_fire_department,
+                        size: 14, color: Colors.grey.shade600),
                     const SizedBox(width: 4),
                     Text(
                       '${workout.caloriesBurn} cal',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
+                      style:
+                          TextStyle(fontSize: 12, color: Colors.grey.shade600),
                     ),
                   ],
                 ),
@@ -348,7 +453,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: _getDifficultyColor(workout.difficulty).withOpacity(0.1),
+              color: _getDifficultyColor(workout.difficulty).withAlpha(25),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(

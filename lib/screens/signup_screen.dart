@@ -73,8 +73,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     if (success) {
       // Account created and auto-logged in — go to setup
-      Navigator.of(context).pushReplacement(
+      // Clear entire nav stack so user can't go back to login
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const SetupScreen()),
+        (route) => false,
       );
     } else {
       setState(() {

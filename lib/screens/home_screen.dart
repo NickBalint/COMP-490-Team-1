@@ -4,231 +4,328 @@ import '../models/models.dart';
 import '../services/auth_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/pst_time.dart';
+import 'workout_detail_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  Map<String, Map<String, dynamic>> _weekStatuses = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWeekStatuses();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadWeekStatuses();
+  }
+
+  Future<void> _loadWeekStatuses() async {
+    final statuses =
+        await context.read<WorkoutService>().getWeekSessionStatuses();
+    if (mounted) {
+      setState(() => _weekStatuses = statuses);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthService>().currentUser;
-    final upcomingWorkouts = WorkoutService.getUpcomingWorkouts();
-    final recommendedWorkouts = WorkoutService.getRecommendedWorkouts();
+    final workoutService = context.watch<WorkoutService>();
+    final plan = workoutService.activePlan;
+    final todaysWorkout = workoutService.todaysWorkout;
+    final upcoming = workoutService.upcomingWorkouts;
 
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Container(
+      color: AppTheme.backgroundColor,
+      child: SafeArea(
+        child: workoutService.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _getGreeting(),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: AppTheme.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          user?.email ?? 'Athlete',
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryColor.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.notifications_outlined,
-                        color: AppTheme.primaryColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Progress Card
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: AppTheme.gradientCardDecoration,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
+                    // Header
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Icon(Icons.trending_up, color: Colors.white, size: 24),
-                          SizedBox(width: 8),
-                          Text(
-                            'Your Progress',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _getGreeting(),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  user?.email ?? 'Athlete',
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryColor.withAlpha(25),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.notifications_outlined,
+                              color: AppTheme.primaryColor,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _buildProgressItem(
-                            '${user?.workoutsCompleted ?? 0}',
-                            'Workouts',
-                            Icons.fitness_center,
+                    ),
+
+                    // Progress Card
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: AppTheme.gradientCardDecoration,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.trending_up,
+                                    color: Colors.white, size: 24),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Your Progress',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                _buildProgressItem(
+                                  '${user?.workoutsCompleted ?? 0}',
+                                  'Workouts',
+                                  Icons.fitness_center,
+                                ),
+                                _buildProgressItem(
+                                  '${user?.streakDays ?? 0}',
+                                  'Day Streak',
+                                  Icons.local_fire_department,
+                                ),
+                                _buildProgressItem(
+                                  '${user?.caloriesBurned ?? 0}',
+                                  'Calories',
+                                  Icons.bolt,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    // No plan state
+                    if (plan == null) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(32),
+                          decoration: AppTheme.cardDecoration,
+                          child: const Column(
+                            children: [
+                              Icon(Icons.fitness_center,
+                                  size: 48, color: AppTheme.textSecondary),
+                              SizedBox(height: 16),
+                              Text(
+                                'No workout plan yet',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                              SizedBox(height: 8),
+                              Text(
+                                'Generate a plan from your profile to get started!',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: AppTheme.textSecondary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
                           ),
-                          _buildProgressItem(
-                            '${user?.streakDays ?? 0}',
-                            'Day Streak',
-                            Icons.local_fire_department,
-                          ),
-                          _buildProgressItem(
-                            '${user?.caloriesBurned ?? 0}',
-                            'Calories',
-                            Icons.bolt,
-                          ),
-                        ],
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ),
 
-              const SizedBox(height: 32),
-
-              // Today's Workout
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "Today's Workout",
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                    // Today's Workout
+                    if (todaysWorkout != null) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: const Text(
+                          "Today's Workout",
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: () {},
-                      child: const Text('See All'),
-                    ),
+                      const SizedBox(height: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: _buildTodayWorkoutCard(context, todaysWorkout),
+                      ),
+                    ] else if (plan != null) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: AppTheme.cardDecoration,
+                          child: const Row(
+                            children: [
+                              Icon(Icons.self_improvement,
+                                  color: AppTheme.secondaryColor, size: 32),
+                              SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Rest Day',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.textPrimary,
+                                      ),
+                                    ),
+                                    SizedBox(height: 4),
+                                    Text(
+                                      'Recovery is part of the process. Take it easy today!',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: AppTheme.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    if (plan != null) ...[
+                      const SizedBox(height: 32),
+
+                      // Full weekly plan
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Weekly Plan',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: plan.source == 'ai'
+                                    ? AppTheme.primaryColor.withAlpha(25)
+                                    : Colors.orange.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                plan.source == 'ai'
+                                    ? 'BY IFITNESS AI'
+                                    : 'Starter Plan',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: plan.source == 'ai'
+                                      ? AppTheme.primaryColor
+                                      : Colors.orange.shade700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Upcoming schedule
+                      ...upcoming.map((item) {
+                        final workout = item['workout'] as Workout;
+                        final dayName = item['dayName'] as String;
+                        final isToday = dayName == PstTime.todayName();
+                        final sessionData = _weekStatuses[workout.id];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 6),
+                          child: _buildScheduleItem(
+                            context,
+                            workout,
+                            dayName,
+                            isToday,
+                            sessionData,
+                          ),
+                        );
+                      }),
+                    ],
+
+                    const SizedBox(height: 100),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              
-              // Today's workout card
-              if (upcomingWorkouts.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: _buildTodayWorkoutCard(
-                    upcomingWorkouts[0]['workout'] as Workout,
-                  ),
-                ),
-
-              const SizedBox(height: 32),
-
-              // Recommended Workouts
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  'Recommended For You',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Horizontal scrolling workout cards
-              SizedBox(
-                height: 200,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  itemCount: recommendedWorkouts.length,
-                  itemBuilder: (context, index) {
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        right: index < recommendedWorkouts.length - 1 ? 16 : 0,
-                      ),
-                      child: _buildWorkoutCard(recommendedWorkouts[index]),
-                    );
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // Upcoming Schedule
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Upcoming Schedule',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {},
-                      child: const Text('Calendar'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Schedule list
-              ...upcomingWorkouts.skip(1).map((item) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  child: _buildScheduleItem(
-                    item['workout'] as Workout,
-                    item['scheduledDate'] as DateTime,
-                  ),
-                );
-              }),
-
-              const SizedBox(height: 100),
-            ],
-          ),
-        ),
       ),
     );
   }
 
   String _getGreeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good Morning 👋';
-    if (hour < 17) return 'Good Afternoon 👋';
-    return 'Good Evening 👋';
+    final hour = PstTime.now().hour;
+    if (hour < 12) return 'Good Morning';
+    if (hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
   }
 
   Widget _buildProgressItem(String value, String label, IconData icon) {
@@ -238,7 +335,7 @@ class HomeScreen extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
+            color: Colors.white.withAlpha(50),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(icon, color: Colors.white, size: 24),
@@ -256,7 +353,7 @@ class HomeScreen extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            color: Colors.white.withOpacity(0.8),
+            color: Colors.white.withAlpha(200),
             fontSize: 12,
           ),
         ),
@@ -264,243 +361,286 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTodayWorkoutCard(Workout workout) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppTheme.cardDecoration,
-      child: Row(
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              gradient: AppTheme.accentGradient,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Center(
-              child: Text(
-                workout.imageIcon,
-                style: const TextStyle(fontSize: 36),
+  Widget _buildTodayWorkoutCard(BuildContext context, Workout workout) {
+    final sessionData = _weekStatuses[workout.id];
+    final sessionStatus = sessionData?['status'] as String?;
+    final elapsedSeconds = sessionData?['elapsedSeconds'] as int?;
+    final isCompleted = sessionStatus == 'completed';
+    final isSkipped = sessionStatus == 'skipped';
+    final isInProgress =
+        sessionStatus == 'active' || sessionStatus == 'paused';
+
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => WorkoutDetailScreen(workout: workout),
+          ),
+        );
+        if (!mounted) return;
+        await context.read<AuthService>().refreshUser();
+        await _loadWeekStatuses();
+      },
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: AppTheme.cardDecoration,
+        child: Row(
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                gradient: isCompleted
+                    ? const LinearGradient(
+                        colors: [AppTheme.secondaryColor, Color(0xFF2BB583)])
+                    : isSkipped
+                        ? LinearGradient(
+                            colors: [AppTheme.accentColor, Colors.red.shade300])
+                        : AppTheme.accentGradient,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Center(
+                child: isCompleted
+                    ? const Icon(Icons.check, color: Colors.white, size: 36)
+                    : isSkipped
+                        ? const Icon(Icons.skip_next,
+                            color: Colors.white, size: 36)
+                        : Text(
+                            workout.imageIcon,
+                            style: const TextStyle(fontSize: 36),
+                          ),
               ),
             ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.secondaryColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'TODAY',
-                    style: TextStyle(
-                      color: AppTheme.secondaryColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isCompleted
+                          ? AppTheme.secondaryColor.withAlpha(25)
+                          : isSkipped
+                              ? AppTheme.accentColor.withAlpha(25)
+                              : isInProgress
+                                  ? AppTheme.primaryColor.withAlpha(25)
+                                  : AppTheme.secondaryColor.withAlpha(25),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      isCompleted
+                          ? 'COMPLETED'
+                          : isSkipped
+                              ? 'SKIPPED'
+                              : isInProgress
+                                  ? 'IN PROGRESS'
+                                  : 'TODAY',
+                      style: TextStyle(
+                        color: isCompleted
+                            ? AppTheme.secondaryColor
+                            : isSkipped
+                                ? AppTheme.accentColor
+                                : isInProgress
+                                    ? AppTheme.primaryColor
+                                    : AppTheme.secondaryColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  workout.name,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
+                  const SizedBox(height: 8),
+                  Text(
+                    workout.name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(Icons.timer_outlined, size: 16, color: Colors.grey.shade600),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${workout.durationMinutes} min',
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                    ),
-                    const SizedBox(width: 16),
-                    Icon(Icons.local_fire_department, size: 16, color: Colors.grey.shade600),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${workout.caloriesBurn} cal',
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                    ),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(Icons.timer_outlined,
+                          size: 16, color: Colors.grey.shade600),
+                      const SizedBox(width: 4),
+                      Text(
+                        isCompleted && elapsedSeconds != null
+                            ? '${(elapsedSeconds / 60).ceil()} min'
+                            : '${workout.durationMinutes} min',
+                        style: TextStyle(
+                            color: isCompleted
+                                ? AppTheme.secondaryColor
+                                : Colors.grey.shade600,
+                            fontSize: 14,
+                            fontWeight:
+                                isCompleted ? FontWeight.w600 : FontWeight.normal),
+                      ),
+                      const SizedBox(width: 16),
+                      Icon(Icons.local_fire_department,
+                          size: 16, color: Colors.grey.shade600),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${workout.caloriesBurn} cal',
+                        style: TextStyle(
+                            color: Colors.grey.shade600, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppTheme.primaryColor,
-              borderRadius: BorderRadius.circular(12),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: isCompleted
+                    ? AppTheme.secondaryColor
+                    : isSkipped
+                        ? AppTheme.accentColor
+                        : AppTheme.primaryColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                isCompleted
+                    ? Icons.check
+                    : isSkipped
+                        ? Icons.skip_next
+                        : isInProgress
+                            ? Icons.pause
+                            : Icons.play_arrow,
+                color: Colors.white,
+                size: 28,
+              ),
             ),
-            child: const Icon(
-              Icons.play_arrow,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildWorkoutCard(Workout workout) {
-    return Container(
-      width: 160,
-      padding: const EdgeInsets.all(16),
-      decoration: AppTheme.cardDecoration,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: Text(
-                workout.imageIcon,
-                style: const TextStyle(fontSize: 24),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            workout.name,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const Spacer(),
-          Row(
-            children: [
-              Icon(Icons.timer_outlined, size: 14, color: Colors.grey.shade600),
-              const SizedBox(width: 4),
-              Text(
-                '${workout.durationMinutes} min',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: _getDifficultyColor(workout.difficulty).withOpacity(0.1),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              workout.difficulty,
-              style: TextStyle(
-                color: _getDifficultyColor(workout.difficulty),
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildScheduleItem(BuildContext context, Workout workout,
+      String dayName, bool isToday, Map<String, dynamic>? sessionData) {
+    final sessionStatus = sessionData?['status'] as String?;
+    final elapsedSeconds = sessionData?['elapsedSeconds'] as int?;
+    final isCompleted = sessionStatus == 'completed';
+    final isSkipped = sessionStatus == 'skipped';
+    final isInProgress =
+        sessionStatus == 'active' || sessionStatus == 'paused';
 
-  Widget _buildScheduleItem(Workout workout, DateTime date) {
-    final dayName = _getDayName(date);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: AppTheme.cardDecoration,
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  dayName,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.primaryColor,
-                  ),
-                ),
-                Text(
-                  '${date.day}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primaryColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  workout.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${workout.durationMinutes} min • ${workout.category}',
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(
-            Icons.chevron_right,
-            color: AppTheme.textSecondary,
-          ),
-        ],
-      ),
-    );
-  }
+    // Determine day box color
+    Color dayBoxColor;
+    Color dayTextColor;
+    Widget dayContent;
 
-  String _getDayName(DateTime date) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return days[date.weekday - 1];
-  }
-
-  Color _getDifficultyColor(String difficulty) {
-    switch (difficulty) {
-      case 'Beginner':
-        return AppTheme.secondaryColor;
-      case 'Intermediate':
-        return AppTheme.primaryColor;
-      case 'Advanced':
-        return AppTheme.accentColor;
-      default:
-        return AppTheme.textSecondary;
+    if (isCompleted) {
+      dayBoxColor = AppTheme.secondaryColor; // green
+      dayTextColor = Colors.white;
+      dayContent = const Icon(Icons.check, color: Colors.white, size: 24);
+    } else if (isSkipped) {
+      dayBoxColor = AppTheme.accentColor; // red
+      dayTextColor = Colors.white;
+      dayContent = const Icon(Icons.skip_next, color: Colors.white, size: 24);
+    } else if (isInProgress) {
+      dayBoxColor = AppTheme.primaryColor; // purple
+      dayTextColor = Colors.white;
+      dayContent = Text(dayName.substring(0, 3),
+          style: TextStyle(
+              fontSize: 14, fontWeight: FontWeight.w600, color: dayTextColor));
+    } else if (isToday) {
+      dayBoxColor = AppTheme.primaryColor;
+      dayTextColor = Colors.white;
+      dayContent = Text(dayName.substring(0, 3),
+          style: TextStyle(
+              fontSize: 14, fontWeight: FontWeight.w600, color: dayTextColor));
+    } else {
+      dayBoxColor = AppTheme.primaryColor.withAlpha(25);
+      dayTextColor = AppTheme.primaryColor;
+      dayContent = Text(dayName.substring(0, 3),
+          style: TextStyle(
+              fontSize: 14, fontWeight: FontWeight.w600, color: dayTextColor));
     }
+
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => WorkoutDetailScreen(workout: workout),
+          ),
+        );
+        if (!mounted) return;
+        await context.read<AuthService>().refreshUser();
+        await _loadWeekStatuses();
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: AppTheme.cardDecoration,
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: dayBoxColor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(child: dayContent),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        workout.name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                      if (isSkipped) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          'Skipped',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.accentColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    isCompleted && elapsedSeconds != null
+                        ? '${(elapsedSeconds / 60).ceil()} min • ${workout.category}'
+                        : '${workout.durationMinutes} min • ${workout.category}',
+                    style: TextStyle(
+                      color: isCompleted
+                          ? AppTheme.secondaryColor
+                          : Colors.grey.shade600,
+                      fontSize: 14,
+                      fontWeight:
+                          isCompleted ? FontWeight.w600 : FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right,
+              color: AppTheme.textSecondary,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

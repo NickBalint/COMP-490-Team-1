@@ -35,13 +35,14 @@ class _SetupScreenState extends State<SetupScreen> {
   ];
 
   final List<Map<String, dynamic>> _equipment = [
-    {'name': 'No Equipment', 'icon': Icons.self_improvement},
+    {'name': 'No Equipment', 'icon': Icons.accessibility_new},
     {'name': 'Dumbbells', 'icon': Icons.fitness_center},
-    {'name': 'Resistance Bands', 'icon': Icons.cable},
-    {'name': 'Pull-up Bar', 'icon': Icons.sports_gymnastics},
-    {'name': 'Kettlebell', 'icon': Icons.fitness_center},
-    {'name': 'Barbell', 'icon': Icons.fitness_center},
+    {'name': 'Resistance Bands', 'icon': Icons.all_inclusive},
     {'name': 'Yoga Mat', 'icon': Icons.self_improvement},
+    {'name': 'Pull-up Bar', 'icon': Icons.sports_gymnastics},
+    {'name': 'Kettlebell', 'icon': Icons.sports_handball},
+    {'name': 'Jump Rope', 'icon': Icons.loop},
+    {'name': 'Stability Ball', 'icon': Icons.circle_outlined},
     {'name': 'Treadmill', 'icon': Icons.directions_run},
     {'name': 'Exercise Bike', 'icon': Icons.pedal_bike},
   ];
@@ -65,13 +66,14 @@ class _SetupScreenState extends State<SetupScreen> {
 
     if (!mounted) return;
 
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
         builder: (_) => WorkoutPlanScreen(
           fitnessLevel: _selectedFitnessLevel!,
           equipment: _selectedEquipment.toList(),
         ),
       ),
+      (route) => false,
     );
   }
 
