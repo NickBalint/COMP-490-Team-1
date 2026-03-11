@@ -66,37 +66,37 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   }
 
   Future<void> _loadHistory() async {
+    debugPrint('[WorkoutDetail] _loadHistory called for workoutId=${widget.workout.id}');
+    final workoutService = context.read<WorkoutService>();
+
+    // Load today's status directly (single-field queries, no composite index)
+    WorkoutSession? todaySession;
+    try {
+      todaySession = await workoutService.getTodaySessionForWorkout(widget.workout.id);
+      debugPrint('[WorkoutDetail] todaySession: id=${todaySession?.id}, status=${todaySession?.status}');
+    } catch (e) {
+      debugPrint('[WorkoutDetail] Error loading today session: $e');
+    }
+
+    // Load history separately — ok if this fails, the today status is what matters
     List<WorkoutSession> sessions;
     try {
-      sessions = await context
-          .read<WorkoutService>()
-          .getSessionsForWorkout(widget.workout.id);
+      sessions = await workoutService.getSessionsForWorkout(widget.workout.id);
     } catch (e) {
-      debugPrint('Error loading workout history: $e');
+      debugPrint('[WorkoutDetail] Error loading workout history: $e');
       sessions = [];
     }
+
     if (!mounted) return;
-
-    final pstNow = PstTime.now();
-    WorkoutSession? todayDone;
-    bool skipped = false;
-
-    for (final s in sessions) {
-      if (PstTime.isSamePstDay(s.startedAt, pstNow)) {
-        if (s.isCompleted) {
-          todayDone = s;
-        } else if (s.isSkipped) {
-          skipped = true;
-        }
-      }
-    }
 
     setState(() {
       _history = sessions;
       _loadingHistory = false;
-      _todayCompleted = todayDone;
-      _skippedToday = skipped;
+      _todayCompleted = todaySession?.isCompleted == true ? todaySession : null;
+      _skippedToday = todaySession?.isSkipped == true;
     });
+
+    debugPrint('[WorkoutDetail] Result: todayCompleted=${_todayCompleted?.id}, skippedToday=$_skippedToday');
   }
 
   // ─── Actions ─────────────────────────────────────────────
@@ -139,24 +139,44 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
       _completedSeconds = finalSeconds;
     });
 
-    final workoutService = context.read<WorkoutService>();
-    await workoutService.completeSession();
+    try {
+      final workoutService = context.read<WorkoutService>();
+      await workoutService.completeSession();
 
-    if (!mounted) return;
-    await context.read<AuthService>().refreshUser();
+      if (!mounted) return;
+      await context.read<AuthService>().refreshUser();
 
-    if (!mounted) return;
-    await _loadHistory();
+      if (!mounted) return;
+      await _loadHistory();
 
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Workout completed! ${_formatDuration(finalSeconds)}'),
-        backgroundColor: AppTheme.secondaryColor,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Workout completed! ${_formatDuration(finalSeconds)}'),
+          backgroundColor: AppTheme.secondaryColor,
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error completing workout: $e');
+      if (!mounted) return;
+      // Revert local completed state so user can retry
+      setState(() {
+        _justCompleted = false;
+        _completedSeconds = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Failed to save completion. Please try again.'),
+          backgroundColor: AppTheme.accentColor,
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    }
   }
 
   Future<void> _startOver() async {
@@ -596,6 +616,8 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     final session = workoutService.activeSession;
     final isThisWorkout =
         session != null && session.workoutId == widget.workout.id;
+
+    debugPrint('[WorkoutDetail] _buildBottomButton: _loadingHistory=$_loadingHistory, _justCompleted=$_justCompleted, _todayCompleted=${_todayCompleted?.id}, _skippedToday=$_skippedToday, activeSession=${session?.id}(status=${session?.status}), isThisWorkout=$isThisWorkout, _isScheduledForToday=$_isScheduledForToday');
 
     // Completed -> show "Start Over"
     if (_justCompleted || (!isThisWorkout && _todayCompleted != null)) {

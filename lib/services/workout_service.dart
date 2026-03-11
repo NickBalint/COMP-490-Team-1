@@ -253,8 +253,14 @@ class WorkoutService extends ChangeNotifier {
 
     final calories = _activeSession!.caloriesBurn;
 
-    // Calculate streak before the batch so the query runs first
-    final streakDays = await _calculateStreak();
+    // Calculate streak — don't let failure prevent the completion update
+    int streakDays;
+    try {
+      streakDays = await _calculateStreak();
+    } catch (e) {
+      debugPrint('Streak calculation failed, defaulting to 1: $e');
+      streakDays = 1;
+    }
 
     // Batch both updates for atomicity — ensures refreshUser() sees all changes
     final batch = _firestore.batch();
@@ -434,14 +440,57 @@ class WorkoutService extends ChangeNotifier {
   Future<List<WorkoutSession>> getSessionsForWorkout(String workoutId) async {
     if (_uid == null) return [];
 
+    // Single-field where avoids needing a composite index
     final snapshot = await _sessionsRef
         .where('workoutId', isEqualTo: workoutId)
-        .orderBy('startedAt', descending: true)
-        .get();
+        .get(const GetOptions(source: Source.server));
 
-    return snapshot.docs
+    final sessions = snapshot.docs
         .map((doc) => WorkoutSession.fromMap(doc.id, doc.data()))
         .toList();
+
+    // Sort in memory instead of Firestore (newest first)
+    sessions.sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    return sessions;
+  }
+
+  /// Returns today's session status for a specific workout (completed/skipped/null).
+  /// Uses only single-field queries — no composite index needed.
+  Future<WorkoutSession?> getTodaySessionForWorkout(String workoutId) async {
+    if (_uid == null) return null;
+
+    // Query completed sessions from server
+    final completedSnap = await _sessionsRef
+        .where('status', isEqualTo: 'completed')
+        .get(const GetOptions(source: Source.server));
+
+    final now = DateTime.now();
+    for (final doc in completedSnap.docs) {
+      final data = doc.data();
+      if (data['workoutId'] == workoutId) {
+        final ts = (data['startedAt'] as Timestamp).toDate();
+        if (PstTime.isSamePstDay(ts, now)) {
+          return WorkoutSession.fromMap(doc.id, data);
+        }
+      }
+    }
+
+    // Check skipped sessions
+    final skippedSnap = await _sessionsRef
+        .where('status', isEqualTo: 'skipped')
+        .get(const GetOptions(source: Source.server));
+
+    for (final doc in skippedSnap.docs) {
+      final data = doc.data();
+      if (data['workoutId'] == workoutId) {
+        final ts = (data['startedAt'] as Timestamp).toDate();
+        if (PstTime.isSamePstDay(ts, now)) {
+          return WorkoutSession.fromMap(doc.id, data);
+        }
+      }
+    }
+
+    return null;
   }
 
   // ─── Static Fallback ─────────────────────────────────────
