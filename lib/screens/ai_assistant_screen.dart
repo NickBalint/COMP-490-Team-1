@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/chat_service.dart';
+import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
 
 class AIAssistantScreen extends StatefulWidget {
@@ -14,7 +15,6 @@ class AIAssistantScreen extends StatefulWidget {
 class _AIAssistantScreenState extends State<AIAssistantScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
-  bool _isTyping = false;
 
   @override
   void initState() {
@@ -38,17 +38,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
     super.dispose();
   }
 
-  void _sendMessage() {
-    final text = _messageController.text.trim();
-    if (text.isEmpty) return;
-
-    final chatService = context.read<ChatService>();
-    chatService.addMessage(text, isUser: true);
-    _messageController.clear();
-
-    setState(() => _isTyping = true);
-
-    // Scroll to bottom
+  void _scrollToBottom() {
     Future.delayed(const Duration(milliseconds: 100), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -58,22 +48,20 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
         );
       }
     });
+  }
 
-    // Simulate AI typing
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) {
-        setState(() => _isTyping = false);
-        Future.delayed(const Duration(milliseconds: 100), () {
-          if (_scrollController.hasClients) {
-            _scrollController.animateTo(
-              _scrollController.position.maxScrollExtent,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-            );
-          }
-        });
-      }
-    });
+  Future<void> _sendMessage() async {
+    final text = _messageController.text.trim();
+    if (text.isEmpty) return;
+
+    final chatService = context.read<ChatService>();
+    final workoutService = context.read<WorkoutService>();
+    _messageController.clear();
+
+    // sendMessage adds the user message, sets isLoading, calls API, then clears isLoading
+    _scrollToBottom();
+    await chatService.sendMessage(text, workoutService: workoutService);
+    _scrollToBottom();
   }
 
   @override
@@ -134,12 +122,22 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           Expanded(
             child: Consumer<ChatService>(
               builder: (context, chatService, _) {
+                final isLoading = chatService.isLoading;
+                final streaming = chatService.streamingContent;
+                final showExtra = isLoading ? 1 : 0;
+                // Auto-scroll during streaming
+                if (isLoading) {
+                  _scrollToBottom();
+                }
                 return ListView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  itemCount: chatService.messages.length + (_isTyping ? 1 : 0),
+                  itemCount: chatService.messages.length + showExtra,
                   itemBuilder: (context, index) {
-                    if (_isTyping && index == chatService.messages.length) {
+                    if (isLoading && index == chatService.messages.length) {
+                      if (streaming.isNotEmpty) {
+                        return _buildStreamingBubble(streaming);
+                      }
                       return _buildTypingIndicator();
                     }
                     return _buildMessageBubble(chatService.messages[index]);
@@ -211,6 +209,61 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             ),
           ),
           if (isUser) const SizedBox(width: 40),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStreamingBubble(String content) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              gradient: AppTheme.primaryGradient,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.smart_toy,
+              color: Colors.white,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(16),
+                  topRight: Radius.circular(16),
+                  bottomLeft: Radius.circular(4),
+                  bottomRight: Radius.circular(16),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Text(
+                content,
+                style: const TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 15,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -434,9 +487,9 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           ),
           title: const Text('About AI Assistant'),
           content: const Text(
-            'This is a placeholder AI assistant that provides pre-defined responses. '
-            'In a full implementation, this would connect to a real AI service for '
-            'personalized fitness advice and coaching.',
+            'Your AI-powered fitness assistant, built with OpenAI. '
+            'Ask about workouts, nutrition, recovery, or modify your '
+            'workout plan using natural language.',
           ),
           actions: [
             TextButton(

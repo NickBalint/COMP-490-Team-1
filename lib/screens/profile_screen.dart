@@ -1,206 +1,271 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/models.dart';
+import '../services/ai_workout_service.dart';
 import '../services/auth_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/equipment_icons.dart';
 import 'login_screen.dart';
-import 'setup_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _isRegenerating = false;
+  bool _preferencesLoaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_preferencesLoaded) {
+      _preferencesLoaded = true;
+      context.read<AuthService>().loadPreferences();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final user = context.watch<AuthService>().currentUser;
+    final authService = context.watch<AuthService>();
+    final user = authService.currentUser;
     final workoutService = context.watch<WorkoutService>();
     final plan = workoutService.activePlan;
 
-    return Container(
-      color: AppTheme.backgroundColor,
-      child: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              const SizedBox(height: 24),
-              // Profile header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  children: [
-                    // Avatar
-                    Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        gradient: AppTheme.primaryGradient,
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: Center(
-                        child: Text(
-                          user?.email.substring(0, 1).toUpperCase() ?? 'U',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 40,
-                            fontWeight: FontWeight.bold,
+    return Stack(
+      children: [
+        Container(
+          color: AppTheme.backgroundColor,
+          child: SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 24),
+                  // Profile header
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      children: [
+                        // Avatar
+                        Container(
+                          width: 100,
+                          height: 100,
+                          decoration: BoxDecoration(
+                            gradient: AppTheme.primaryGradient,
+                            borderRadius: BorderRadius.circular(50),
                           ),
+                          child: Center(
+                            child: Text(
+                              user?.email.substring(0, 1).toUpperCase() ?? 'U',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 40,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          user?.email ?? 'User',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          user?.fitnessLevel ?? 'Fitness Enthusiast',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Current Plan info
+                  if (plan != null)
+                    _buildSettingsSection(
+                      'Current Plan',
+                      [
+                        _SettingItem(
+                          icon: Icons.auto_awesome,
+                          title: plan.name,
+                          subtitle:
+                              '${plan.workouts.length} workouts/week • ${plan.fitnessLevel}',
+                          onTap: () => _showCurrentPlan(context, plan),
+                        ),
+                        _SettingItem(
+                          icon: Icons.refresh,
+                          title: 'Generate New Plan',
+                          subtitle: 'Regenerate with AI using current profile',
+                          onTap: () => _handleRegeneratePlan(context),
+                        ),
+                      ],
+                    ),
+
+                  // Equipment
+                  if (user?.equipment != null && user!.equipment!.isNotEmpty)
+                    _buildSettingsSection(
+                      'My Equipment',
+                      user.equipment!
+                          .map((eq) => _SettingItem(
+                                icon: EquipmentIcons.getIcon(eq),
+                                title: eq,
+                                onTap: () => _showEditProfileSheet(context),
+                              ))
+                          .toList(),
+                    ),
+
+                  // Account
+                  _buildSettingsSection(
+                    'Account',
+                    [
+                      _SettingItem(
+                        icon: Icons.person_outline,
+                        title: 'Edit Profile',
+                        onTap: () => _showEditProfileSheet(context),
+                      ),
+                      _SettingItem(
+                        icon: Icons.history,
+                        title: 'Workout History',
+                        onTap: () => _showWorkoutHistory(context),
+                      ),
+                    ],
+                  ),
+
+                  // Preferences
+                  _buildSettingsSection(
+                    'Preferences',
+                    [
+                      _SettingItem(
+                        icon: Icons.notifications_outlined,
+                        title: 'Notifications',
+                        subtitle: authService.notificationsEnabled
+                            ? 'Enabled'
+                            : 'Disabled',
+                        onTap: () => _showNotificationsDialog(context),
+                      ),
+                      _SettingItem(
+                        icon: Icons.dark_mode_outlined,
+                        title: 'Dark Mode',
+                        subtitle:
+                            authService.darkModeEnabled ? 'On' : 'Off',
+                        onTap: () => _showDarkModeDialog(context),
+                      ),
+                    ],
+                  ),
+
+                  // Support
+                  _buildSettingsSection(
+                    'Support',
+                    [
+                      _SettingItem(
+                        icon: Icons.help_outline,
+                        title: 'Help Center',
+                        onTap: () => _showHelpCenter(context),
+                      ),
+                      _SettingItem(
+                        icon: Icons.privacy_tip_outlined,
+                        title: 'Privacy Policy',
+                        onTap: () => _showPrivacyPolicy(context),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 16),
+                  // Logout button
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _handleLogout(context),
+                        icon: const Icon(Icons.logout,
+                            color: AppTheme.accentColor),
+                        label: const Text(
+                          'Log Out',
+                          style: TextStyle(color: AppTheme.accentColor),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppTheme.accentColor),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                  ),
+                  const SizedBox(height: 16),
+                  // App version
+                  const Text(
+                    'iFitness v1.0.0',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 100),
+                ],
+              ),
+            ),
+          ),
+        ),
+        // Loading overlay for plan regeneration
+        if (_isRegenerating)
+          Container(
+            color: Colors.black54,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(32),
+                margin: const EdgeInsets.symmetric(horizontal: 48),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                            AppTheme.primaryColor),
+                      ),
+                    ),
+                    SizedBox(height: 20),
                     Text(
-                      user?.email ?? 'User',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                      'Generating New Plan...',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 8),
                     Text(
-                      user?.fitnessLevel ?? 'Fitness Enthusiast',
-                      style: const TextStyle(
-                        fontSize: 16,
+                      'Our AI is crafting a new\npersonalized workout plan',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
                         color: AppTheme.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 8),
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
-
-              // Current Plan info
-              if (plan != null)
-                _buildSettingsSection(
-                  'Current Plan',
-                  [
-                    _SettingItem(
-                      icon: Icons.auto_awesome,
-                      title: plan.name,
-                      subtitle:
-                          '${plan.workouts.length} workouts/week • ${plan.fitnessLevel}',
-                      onTap: () {},
-                    ),
-                    _SettingItem(
-                      icon: Icons.refresh,
-                      title: 'Generate New Plan',
-                      subtitle: 'Change equipment or fitness level',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => const SetupScreen()),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-
-              // Equipment
-              if (user?.equipment != null && user!.equipment!.isNotEmpty)
-                _buildSettingsSection(
-                  'My Equipment',
-                  user.equipment!
-                      .map((eq) => _SettingItem(
-                            icon: EquipmentIcons.getIcon(eq),
-                            title: eq,
-                            onTap: () {},
-                          ))
-                      .toList(),
-                ),
-
-              // Account
-              _buildSettingsSection(
-                'Account',
-                [
-                  _SettingItem(
-                    icon: Icons.person_outline,
-                    title: 'Edit Profile',
-                    onTap: () =>
-                        _showPlaceholderSnackbar(context, 'Edit Profile'),
-                  ),
-                  _SettingItem(
-                    icon: Icons.history,
-                    title: 'Workout History',
-                    onTap: () => _showWorkoutHistory(context),
-                  ),
-                ],
-              ),
-
-              // Preferences
-              _buildSettingsSection(
-                'Preferences',
-                [
-                  _SettingItem(
-                    icon: Icons.notifications_outlined,
-                    title: 'Notifications',
-                    onTap: () =>
-                        _showPlaceholderSnackbar(context, 'Notifications'),
-                  ),
-                  _SettingItem(
-                    icon: Icons.dark_mode_outlined,
-                    title: 'Dark Mode',
-                    onTap: () =>
-                        _showPlaceholderSnackbar(context, 'Dark Mode'),
-                  ),
-                ],
-              ),
-
-              // Support
-              _buildSettingsSection(
-                'Support',
-                [
-                  _SettingItem(
-                    icon: Icons.help_outline,
-                    title: 'Help Center',
-                    onTap: () =>
-                        _showPlaceholderSnackbar(context, 'Help Center'),
-                  ),
-                  _SettingItem(
-                    icon: Icons.privacy_tip_outlined,
-                    title: 'Privacy Policy',
-                    onTap: () =>
-                        _showPlaceholderSnackbar(context, 'Privacy Policy'),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-              // Logout button
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _handleLogout(context),
-                    icon:
-                        const Icon(Icons.logout, color: AppTheme.accentColor),
-                    label: const Text(
-                      'Log Out',
-                      style: TextStyle(color: AppTheme.accentColor),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppTheme.accentColor),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // App version
-              const Text(
-                'iFitness v1.0.0',
-                style: TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 100),
-            ],
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 
@@ -281,17 +346,903 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showPlaceholderSnackbar(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature - Coming soon!'),
-        behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        backgroundColor: AppTheme.primaryColor,
+  // ─── View Current Plan ─────────────────────────────────
+
+  void _showCurrentPlan(BuildContext context, WorkoutPlan plan) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.75,
+          maxChildSize: 0.9,
+          builder: (ctx, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    plan.name,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${plan.fitnessLevel} • ${plan.workouts.length} workouts/week',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Stats row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildPlanStat('${plan.workouts.length}', 'Workouts'),
+                      _buildPlanStat(
+                        '${plan.workouts.fold(0, (sum, w) => sum + w.durationMinutes)}',
+                        'Minutes',
+                      ),
+                      _buildPlanStat(
+                        '${plan.workouts.fold(0, (sum, w) => sum + w.caloriesBurn)}',
+                        'Calories',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      controller: scrollController,
+                      itemCount: plan.workouts.length,
+                      itemBuilder: (context, index) {
+                        final workout = plan.workouts[index];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    workout.imageIcon,
+                                    style: const TextStyle(fontSize: 24),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (workout.dayOfWeek != null)
+                                          Text(
+                                            workout.dayOfWeek!,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppTheme.primaryColor,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        Text(
+                                          workout.name,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppTheme.textPrimary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.primaryColor.withAlpha(25),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      workout.difficulty,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppTheme.primaryColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Icon(Icons.timer_outlined,
+                                      size: 14, color: Colors.grey.shade600),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${workout.durationMinutes} min',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Icon(Icons.local_fire_department,
+                                      size: 14, color: Colors.grey.shade600),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${workout.caloriesBurn} cal',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Icon(Icons.fitness_center,
+                                      size: 14, color: Colors.grey.shade600),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${workout.exercises.length} exercises',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPlanStat(String value, String label) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.primaryColor,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppTheme.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ─── 1. Regenerate Workout Plan ─────────────────────────
+
+  void _handleRegeneratePlan(BuildContext context) {
+    final user = context.read<AuthService>().currentUser;
+    if (user == null) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Generate New Plan'),
+        content: Text(
+          'This will replace your current workout plan with a new AI-generated plan based on your ${user.fitnessLevel ?? "current"} fitness level and equipment.\n\nAll existing workout sessions for this plan will be removed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _regeneratePlan(context);
+            },
+            child: const Text('Generate'),
+          ),
+        ],
       ),
     );
   }
+
+  Future<void> _regeneratePlan(BuildContext context) async {
+    final authService = context.read<AuthService>();
+    final workoutService = context.read<WorkoutService>();
+    final messenger = ScaffoldMessenger.of(context);
+    final user = authService.currentUser;
+    if (user == null) return;
+
+    final fitnessLevel = user.fitnessLevel ?? 'Intermediate';
+    final equipment = user.equipment ?? ['No Equipment'];
+
+    setState(() => _isRegenerating = true);
+
+    try {
+      // Generate new workouts via AI (with fallback)
+      List<Workout> workouts;
+      String source;
+      try {
+        workouts = await AIWorkoutService.generateWorkoutPlan(
+          fitnessLevel: fitnessLevel,
+          equipment: equipment,
+        );
+        source = 'ai';
+      } catch (_) {
+        workouts = WorkoutService.getFallbackWorkouts(fitnessLevel, equipment);
+        source = 'fallback';
+      }
+
+      if (!mounted) return;
+
+      // Delete old plan and sessions
+      await workoutService.deleteActivePlanAndSessions();
+
+      // Save new plan
+      final plan = WorkoutPlan(
+        id: '',
+        name: 'AI Workout Plan',
+        createdAt: DateTime.now(),
+        fitnessLevel: fitnessLevel,
+        equipment: equipment,
+        isActive: true,
+        source: source,
+        workouts: workouts,
+      );
+      await workoutService.savePlan(plan);
+
+      if (!mounted) return;
+
+      setState(() => _isRegenerating = false);
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(source == 'ai'
+              ? 'New AI workout plan generated!'
+              : 'New workout plan generated (starter plan).'),
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          backgroundColor: AppTheme.secondaryColor,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isRegenerating = false);
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Failed to generate plan: $e'),
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          backgroundColor: AppTheme.accentColor,
+        ),
+      );
+    }
+  }
+
+  // ─── 2. Edit Profile ────────────────────────────────────
+
+  void _showEditProfileSheet(BuildContext context) {
+    final authService = context.read<AuthService>();
+    final user = authService.currentUser;
+    if (user == null) return;
+
+    String selectedLevel = user.fitnessLevel ?? 'Intermediate';
+    final selectedEquipment = Set<String>.from(user.equipment ?? []);
+
+    const fitnessLevels = [
+      {'level': 'Beginner', 'description': 'New to fitness or returning after a long break'},
+      {'level': 'Intermediate', 'description': 'Regular exercise for 6+ months'},
+      {'level': 'Advanced', 'description': 'Consistent training for 2+ years'},
+    ];
+
+    const equipmentOptions = [
+      'No Equipment',
+      'Dumbbells',
+      'Resistance Bands',
+      'Yoga Mat',
+      'Pull-up Bar',
+      'Kettlebell',
+      'Jump Rope',
+      'Stability Ball',
+      'Treadmill',
+      'Exercise Bike',
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.75,
+              maxChildSize: 0.9,
+              builder: (ctx, scrollController) {
+                return Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Handle bar
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Edit Profile',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Expanded(
+                        child: ListView(
+                          controller: scrollController,
+                          children: [
+                            // Fitness Level
+                            const Text(
+                              'Fitness Level',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            ...fitnessLevels.map((level) {
+                              final isSelected =
+                                  selectedLevel == level['level'];
+                              return GestureDetector(
+                                onTap: () {
+                                  setSheetState(() {
+                                    selectedLevel = level['level']!;
+                                  });
+                                },
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppTheme.primaryColor.withAlpha(25)
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? AppTheme.primaryColor
+                                          : Colors.grey.shade200,
+                                      width: isSelected ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              level['level']!,
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                                color: isSelected
+                                                    ? AppTheme.primaryColor
+                                                    : AppTheme.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              level['description']!,
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                color: AppTheme.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        const Icon(Icons.check_circle,
+                                            color: AppTheme.primaryColor),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }),
+
+                            const SizedBox(height: 20),
+                            // Equipment
+                            const Text(
+                              'Equipment',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: equipmentOptions.map((eq) {
+                                final isSelected =
+                                    selectedEquipment.contains(eq);
+                                return GestureDetector(
+                                  onTap: () {
+                                    setSheetState(() {
+                                      if (isSelected) {
+                                        selectedEquipment.remove(eq);
+                                      } else {
+                                        selectedEquipment.add(eq);
+                                      }
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? AppTheme.primaryColor
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? AppTheme.primaryColor
+                                            : Colors.grey.shade300,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      eq,
+                                      style: TextStyle(
+                                        color: isSelected
+                                            ? Colors.white
+                                            : AppTheme.textPrimary,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.normal,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: selectedEquipment.isEmpty
+                              ? null
+                              : () async {
+                                  await authService.updateProfile(
+                                    fitnessLevel: selectedLevel,
+                                    equipment: selectedEquipment.toList(),
+                                  );
+                                  if (!ctx.mounted) return;
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: const Text(
+                                          'Profile updated successfully!'),
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10)),
+                                      backgroundColor:
+                                          AppTheme.secondaryColor,
+                                    ),
+                                  );
+                                },
+                          child: const Text('Save Changes'),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ─── 3. Notifications ───────────────────────────────────
+
+  void _showNotificationsDialog(BuildContext context) {
+    final authService = context.read<AuthService>();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final enabled = authService.notificationsEnabled;
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              title: const Text('Notifications'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Enable notifications to receive workout reminders and progress updates.',
+                    style: TextStyle(
+                        color: AppTheme.textSecondary, fontSize: 14),
+                  ),
+                  const SizedBox(height: 20),
+                  SwitchListTile(
+                    title: const Text('Push Notifications'),
+                    subtitle: Text(enabled ? 'Enabled' : 'Disabled'),
+                    value: enabled,
+                    activeTrackColor: AppTheme.primaryColor.withAlpha(128),
+                    thumbColor: WidgetStateProperty.resolveWith((states) =>
+                        states.contains(WidgetState.selected)
+                            ? AppTheme.primaryColor
+                            : null),
+                    contentPadding: EdgeInsets.zero,
+                    onChanged: (value) {
+                      authService.toggleNotifications(value);
+                      setDialogState(() {});
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Done'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ─── 4. Dark Mode ──────────────────────────────────────
+
+  void _showDarkModeDialog(BuildContext context) {
+    final authService = context.read<AuthService>();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final enabled = authService.darkModeEnabled;
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              title: const Text('Dark Mode'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Toggle dark mode for a more comfortable viewing experience in low-light environments.',
+                    style: TextStyle(
+                        color: AppTheme.textSecondary, fontSize: 14),
+                  ),
+                  const SizedBox(height: 20),
+                  SwitchListTile(
+                    title: const Text('Dark Mode'),
+                    subtitle: Text(enabled ? 'On' : 'Off'),
+                    value: enabled,
+                    activeTrackColor: AppTheme.primaryColor.withAlpha(128),
+                    thumbColor: WidgetStateProperty.resolveWith((states) =>
+                        states.contains(WidgetState.selected)
+                            ? AppTheme.primaryColor
+                            : null),
+                    contentPadding: EdgeInsets.zero,
+                    onChanged: (value) {
+                      authService.setDarkMode(value);
+                      setDialogState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Your preference has been saved. Full theme switching will be available in a future update.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade500,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Done'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ─── 5. Help Center ────────────────────────────────────
+
+  void _showHelpCenter(BuildContext context) {
+    const faqItems = [
+      {
+        'question': 'How do I start a workout?',
+        'answer':
+            'Go to the Home screen, find your scheduled workout for today, and tap "Start Workout". Follow the exercises listed and mark the workout as complete when you\'re done.',
+      },
+      {
+        'question': 'How is my workout plan generated?',
+        'answer':
+            'Your workout plan is generated by AI based on your fitness level and available equipment. You can regenerate it anytime from your Profile screen by tapping "Generate New Plan".',
+      },
+      {
+        'question': 'How do I change my fitness level or equipment?',
+        'answer':
+            'Go to Profile > Edit Profile. From there you can update your fitness level and select different equipment. After updating, consider regenerating your workout plan to match your new settings.',
+      },
+      {
+        'question': 'What happens if I skip a workout?',
+        'answer':
+            'Skipping a workout resets your streak to 0. The skipped workout will be recorded in your workout history. You can cancel a skip if you change your mind.',
+      },
+      {
+        'question': 'How are calories calculated?',
+        'answer':
+            'Calorie estimates are provided by the AI based on the type of exercises, duration, and intensity level of each workout. These are approximate values.',
+      },
+      {
+        'question': 'Can I use the app offline?',
+        'answer':
+            'Basic features work offline thanks to Firestore caching. However, generating new AI workout plans requires an internet connection.',
+      },
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.7,
+          maxChildSize: 0.9,
+          builder: (ctx, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Help Center',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Frequently Asked Questions',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollController,
+                      children: faqItems.map((faq) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: ExpansionTile(
+                            tilePadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 4),
+                            childrenPadding: const EdgeInsets.fromLTRB(
+                                16, 0, 16, 16),
+                            shape: const Border(),
+                            title: Text(
+                              faq['question']!,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                            children: [
+                              Text(
+                                faq['answer']!,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppTheme.textSecondary,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ─── 6. Privacy Policy ─────────────────────────────────
+
+  void _showPrivacyPolicy(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.7,
+          maxChildSize: 0.9,
+          builder: (ctx, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Privacy Policy',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Last updated: March 25, 2026',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey.shade500,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollController,
+                      children: const [
+                        _PolicySection(
+                          title: '1. Information We Collect',
+                          body:
+                              'We collect information you provide when creating an account, including your email address, fitness level, and available equipment. We also collect workout data such as completed sessions, duration, and calorie estimates to provide personalized fitness tracking.',
+                        ),
+                        _PolicySection(
+                          title: '2. How We Use Your Information',
+                          body:
+                              'Your information is used to personalize your workout plans, track your fitness progress, and improve the app experience. We use AI services (OpenAI) to generate workout plans based on your fitness profile. Your fitness data is sent to OpenAI solely for plan generation and is not stored by third parties.',
+                        ),
+                        _PolicySection(
+                          title: '3. Data Storage',
+                          body:
+                              'Your data is stored securely using Google Firebase (Firestore and Authentication). All data is encrypted in transit and at rest. Your account data is stored in the United States in compliance with Firebase data residency policies.',
+                        ),
+                        _PolicySection(
+                          title: '4. Data Sharing',
+                          body:
+                              'We do not sell, trade, or share your personal information with third parties except as necessary to provide the service (Firebase for storage, OpenAI for workout plan generation). We may disclose information if required by law.',
+                        ),
+                        _PolicySection(
+                          title: '5. Your Rights',
+                          body:
+                              'You can access, update, or delete your profile information at any time through the app. You may delete your account by contacting support. Upon account deletion, all associated data will be permanently removed.',
+                        ),
+                        _PolicySection(
+                          title: '6. Contact Us',
+                          body:
+                              'If you have questions about this privacy policy or your data, please contact us at support@ifitness.app.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ─── Workout History (unchanged) ────────────────────────
 
   void _showWorkoutHistory(BuildContext context) async {
     final sessions =
@@ -412,6 +1363,8 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  // ─── Logout ─────────────────────────────────────────────
+
   void _handleLogout(BuildContext context) {
     showDialog(
       context: context,
@@ -460,4 +1413,40 @@ class _SettingItem {
     this.subtitle,
     required this.onTap,
   });
+}
+
+class _PolicySection extends StatelessWidget {
+  final String title;
+  final String body;
+
+  const _PolicySection({required this.title, required this.body});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            body,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppTheme.textSecondary,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

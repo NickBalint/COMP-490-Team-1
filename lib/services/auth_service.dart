@@ -94,8 +94,9 @@ class AuthService extends ChangeNotifier {
       }
       notifyListeners();
       return false;
-    } catch (e) {
-      _errorMessage = 'An unexpected error occurred. Please try again.';
+    } catch (e, stackTrace) {
+      debugPrint('Sign-up error: $e\n$stackTrace');
+      _errorMessage = 'Sign-up error: $e';
       notifyListeners();
       return false;
     }
@@ -162,8 +163,9 @@ class AuthService extends ChangeNotifier {
       }
       notifyListeners();
       return false;
-    } catch (e) {
-      _errorMessage = 'An unexpected error occurred. Please try again.';
+    } catch (e, stackTrace) {
+      debugPrint('Login error: $e\n$stackTrace');
+      _errorMessage = 'Login error: $e';
       notifyListeners();
       return false;
     }
@@ -197,6 +199,81 @@ class AuthService extends ChangeNotifier {
 
       notifyListeners();
     }
+  }
+
+  /// Update the user's fitness level and/or equipment in Firestore.
+  Future<void> updateProfile({
+    String? fitnessLevel,
+    List<String>? equipment,
+  }) async {
+    if (_currentUser == null) return;
+
+    _currentUser = _currentUser!.copyWith(
+      fitnessLevel: fitnessLevel ?? _currentUser!.fitnessLevel,
+      equipment: equipment ?? _currentUser!.equipment,
+    );
+
+    await _firestore
+        .collection('users')
+        .doc(_currentUser!.uid)
+        .update({
+      if (fitnessLevel != null) 'fitnessLevel': fitnessLevel,
+      if (equipment != null) 'equipment': equipment,
+    });
+
+    notifyListeners();
+  }
+
+  // ─── Preferences (stored in Firestore, managed outside User model) ───
+
+  bool _notificationsEnabled = false;
+  bool _darkModeEnabled = false;
+
+  bool get notificationsEnabled => _notificationsEnabled;
+  bool get darkModeEnabled => _darkModeEnabled;
+
+  /// Loads notification and dark mode preferences from Firestore.
+  Future<void> loadPreferences() async {
+    if (_currentUser == null) return;
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(_currentUser!.uid)
+          .get();
+      if (doc.exists) {
+        final data = doc.data()!;
+        _notificationsEnabled = data['notificationsEnabled'] ?? false;
+        _darkModeEnabled = data['darkModeEnabled'] ?? false;
+      }
+    } catch (e) {
+      debugPrint('Error loading preferences: $e');
+    }
+  }
+
+  /// Toggle notifications preference in Firestore.
+  Future<void> toggleNotifications(bool enabled) async {
+    if (_currentUser == null) return;
+
+    _notificationsEnabled = enabled;
+    notifyListeners();
+
+    await _firestore
+        .collection('users')
+        .doc(_currentUser!.uid)
+        .update({'notificationsEnabled': enabled});
+  }
+
+  /// Toggle dark mode preference in Firestore.
+  Future<void> setDarkMode(bool enabled) async {
+    if (_currentUser == null) return;
+
+    _darkModeEnabled = enabled;
+    notifyListeners();
+
+    await _firestore
+        .collection('users')
+        .doc(_currentUser!.uid)
+        .update({'darkModeEnabled': enabled});
   }
 
   /// Re-fetch the user document from Firestore to get latest stats.

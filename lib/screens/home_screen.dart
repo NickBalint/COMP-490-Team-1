@@ -43,7 +43,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final workoutService = context.watch<WorkoutService>();
     final plan = workoutService.activePlan;
     final todaysWorkout = workoutService.todaysWorkout;
-    final upcoming = workoutService.upcomingWorkouts;
 
     return Container(
       color: AppTheme.backgroundColor,
@@ -293,24 +292,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Upcoming schedule
-                      ...upcoming.map((item) {
-                        final workout = item['workout'] as Workout;
-                        final dayName = item['dayName'] as String;
-                        final isToday = dayName == PstTime.todayName();
-                        final sessionData = _weekStatuses[workout.id];
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 6),
-                          child: _buildScheduleItem(
-                            context,
-                            workout,
-                            dayName,
-                            isToday,
-                            sessionData,
-                          ),
-                        );
-                      }),
+                      // Full week schedule (including rest days)
+                      ..._buildFullWeekSchedule(context, plan),
                     ],
 
                     const SizedBox(height: 100),
@@ -640,6 +623,110 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  static const _allDays = [
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+  ];
+
+  List<Widget> _buildFullWeekSchedule(BuildContext context, WorkoutPlan plan) {
+    final today = PstTime.todayName();
+    final workoutsByDay = <String, Workout>{};
+    for (final w in plan.workouts) {
+      if (w.dayOfWeek != null) {
+        workoutsByDay[w.dayOfWeek!] = w;
+      }
+    }
+
+    return _allDays.map((dayName) {
+      final workout = workoutsByDay[dayName];
+      final isToday = dayName == today;
+
+      if (workout != null) {
+        final sessionData = _weekStatuses[workout.id];
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+          child: _buildScheduleItem(
+            context,
+            workout,
+            dayName,
+            isToday,
+            sessionData,
+          ),
+        );
+      } else {
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+          child: _buildRestDayItem(dayName, isToday),
+        );
+      }
+    }).toList();
+  }
+
+  Widget _buildRestDayItem(String dayName, bool isToday) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppTheme.cardDecoration,
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: isToday
+                  ? AppTheme.secondaryColor
+                  : AppTheme.secondaryColor.withAlpha(25),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: isToday
+                  ? const Icon(Icons.self_improvement,
+                      color: Colors.white, size: 24)
+                  : Text(
+                      dayName.substring(0, 3),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.secondaryColor,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Rest Day',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: isToday
+                        ? AppTheme.textPrimary
+                        : AppTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isToday ? 'Recovery day — take it easy!' : 'Recovery',
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -106,6 +106,31 @@ class WorkoutService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Deletes the current active plan and all its associated sessions from Firestore.
+  Future<void> deleteActivePlanAndSessions() async {
+    if (_uid == null || _activePlan == null) return;
+
+    final planId = _activePlan!.id;
+    final batch = _firestore.batch();
+
+    // Delete all sessions for this plan
+    final sessionsSnapshot = await _sessionsRef
+        .where('planId', isEqualTo: planId)
+        .get();
+    for (final doc in sessionsSnapshot.docs) {
+      batch.delete(doc.reference);
+    }
+
+    // Delete the plan itself
+    batch.delete(_plansRef.doc(planId));
+
+    await batch.commit();
+
+    _activePlan = null;
+    _activeSession = null;
+    notifyListeners();
+  }
+
   /// Returns all plans for history, newest first.
   Future<List<WorkoutPlan>> getPlanHistory() async {
     if (_uid == null) return [];

@@ -1,0 +1,20 @@
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(flutter analyze:*)",
+      "Bash(flutter pub:*)",
+      "Bash(ls \"E:\\\\COMP 591\\\\New folder\\\\COMP-490-Team-1\"/Screenshot*)",
+      "Read(//e/COMP 591/New folder/**)",
+      "Read(//c/Users/ivan/Desktop/**)",
+      "Read(//c/Users/ivan/Downloads/**)",
+      "Bash(flutter test:*)",
+      "Bash(python3:*)",
+      "Bash(pip:*)",
+      "Bash(python:*)",
+      "Bash(cd /E/COMP 591/New folder/COMP-490-Team-1)"
+    ]
+  }
+}
