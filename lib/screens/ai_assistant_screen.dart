@@ -86,10 +86,10 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            const Column(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'AI Assistant',
                   style: TextStyle(
                     fontSize: 16,
@@ -100,7 +100,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                   'Always here to help',
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppTheme.textSecondary,
+                    color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                     fontWeight: FontWeight.normal,
                   ),
                 ),
@@ -184,7 +184,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: isUser ? AppTheme.primaryColor : Colors.white,
+                color: isUser ? AppTheme.primaryColor : Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(16),
                   topRight: const Radius.circular(16),
@@ -211,19 +211,19 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
                   : MarkdownBody(
                       data: message.content,
                       styleSheet: MarkdownStyleSheet(
-                        p: const TextStyle(
-                          color: AppTheme.textPrimary,
+                        p: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 15,
                           height: 1.4,
                         ),
-                        strong: const TextStyle(
-                          color: AppTheme.textPrimary,
+                        strong: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 15,
                           height: 1.4,
                           fontWeight: FontWeight.bold,
                         ),
-                        listBullet: const TextStyle(
-                          color: AppTheme.textPrimary,
+                        listBullet: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 15,
                         ),
                       ),
@@ -261,7 +261,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(16),
                   topRight: Radius.circular(16),
@@ -279,19 +279,19 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
               child: MarkdownBody(
                 data: content,
                 styleSheet: MarkdownStyleSheet(
-                  p: const TextStyle(
-                    color: AppTheme.textPrimary,
+                  p: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 15,
                     height: 1.4,
                   ),
-                  strong: const TextStyle(
-                    color: AppTheme.textPrimary,
+                  strong: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 15,
                     height: 1.4,
                     fontWeight: FontWeight.bold,
                   ),
-                  listBullet: const TextStyle(
-                    color: AppTheme.textPrimary,
+                  listBullet: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 15,
                   ),
                 ),
@@ -326,7 +326,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(16),
                 topRight: Radius.circular(16),
@@ -415,7 +415,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
         bottom: MediaQuery.of(context).padding.bottom + 12,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.05),
@@ -429,7 +429,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: AppTheme.backgroundColor,
+                color: Theme.of(context).scaffoldBackgroundColor,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: TextField(

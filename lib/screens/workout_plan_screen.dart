@@ -144,20 +144,20 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
             ),
           ),
           const SizedBox(height: 32),
-          const Text(
+          Text(
             'Creating Your Plan',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Our AI is analyzing your profile and\ncrafting a personalized workout plan...',
             style: TextStyle(
               fontSize: 16,
-              color: AppTheme.textSecondary,
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
             ),
             textAlign: TextAlign.center,
           ),
@@ -254,10 +254,10 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                       _error != null
                           ? 'Your Starter Plan'
                           : 'Your Plan is Ready!',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ),
@@ -267,9 +267,9 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                       _error != null
                           ? 'Based on your ${widget.fitnessLevel.toLowerCase()} fitness level'
                           : 'AI-personalized for your ${widget.fitnessLevel.toLowerCase()} level',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
-                        color: AppTheme.textSecondary,
+                        color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                       ),
                     ),
                   ),
@@ -277,21 +277,21 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                   // Weekly plan summary
                   Container(
                     padding: const EdgeInsets.all(20),
-                    decoration: AppTheme.cardDecoration,
+                    decoration: AppTheme.cardDecorationOf(context),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.calendar_today,
+                            const Icon(Icons.calendar_today,
                                 color: AppTheme.primaryColor),
-                            SizedBox(width: 12),
+                            const SizedBox(width: 12),
                             Text(
                               'Weekly Plan',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
-                                color: AppTheme.textPrimary,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                           ],
@@ -316,12 +316,12 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const Text(
+                  Text(
                     'Your Workouts',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -372,9 +372,9 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
-            color: AppTheme.textSecondary,
+            color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
           ),
         ),
       ],
@@ -386,7 +386,7 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
-      decoration: AppTheme.cardDecoration,
+      decoration: AppTheme.cardDecorationOf(context),
       child: Row(
         children: [
           Container(
@@ -419,31 +419,31 @@ class _WorkoutPlanScreenState extends State<WorkoutPlanScreen>
                 const SizedBox(height: 4),
                 Text(
                   workout.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
                     Icon(Icons.timer_outlined,
-                        size: 14, color: Colors.grey.shade600),
+                        size: 14, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                     const SizedBox(width: 4),
                     Text(
                       '${workout.durationMinutes} min',
                       style:
-                          TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                          TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                     ),
                     const SizedBox(width: 12),
                     Icon(Icons.local_fire_department,
-                        size: 14, color: Colors.grey.shade600),
+                        size: 14, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                     const SizedBox(width: 4),
                     Text(
                       '${workout.caloriesBurn} cal',
                       style:
-                          TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                          TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                     ),
                   ],
                 ),

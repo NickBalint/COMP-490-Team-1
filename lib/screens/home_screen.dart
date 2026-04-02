@@ -46,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final todaysWorkout = workoutService.todaysWorkout;
 
     return Container(
-      color: AppTheme.backgroundColor,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: workoutService.isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -66,18 +66,18 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Text(
                                   _getGreeting(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
-                                    color: AppTheme.textSecondary,
+                                    color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   user?.email ?? 'Athlete',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.bold,
-                                    color: AppTheme.textPrimary,
+                                    color: Theme.of(context).colorScheme.onSurface,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                   maxLines: 1,
@@ -161,26 +161,26 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(32),
-                          decoration: AppTheme.cardDecoration,
-                          child: const Column(
+                          decoration: AppTheme.cardDecorationOf(context),
+                          child: Column(
                             children: [
                               Icon(Icons.fitness_center,
-                                  size: 48, color: AppTheme.textSecondary),
-                              SizedBox(height: 16),
+                                  size: 48, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
+                              const SizedBox(height: 16),
                               Text(
                                 'No workout plan yet',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w600,
-                                  color: AppTheme.textPrimary,
+                                  color: Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
-                              SizedBox(height: 8),
+                              const SizedBox(height: 8),
                               Text(
                                 'Generate a plan from your profile to get started!',
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: AppTheme.textSecondary,
+                                  color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -194,12 +194,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (todaysWorkout != null) ...[
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: const Text(
+                        child: Text(
                           "Today's Workout",
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ),
@@ -214,12 +214,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(20),
-                          decoration: AppTheme.cardDecoration,
-                          child: const Row(
+                          decoration: AppTheme.cardDecorationOf(context),
+                          child: Row(
                             children: [
-                              Icon(Icons.self_improvement,
+                              const Icon(Icons.self_improvement,
                                   color: AppTheme.secondaryColor, size: 32),
-                              SizedBox(width: 16),
+                              const SizedBox(width: 16),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,15 +229,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                       style: TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w600,
-                                        color: AppTheme.textPrimary,
+                                        color: Theme.of(context).colorScheme.onSurface,
                                       ),
                                     ),
-                                    SizedBox(height: 4),
+                                    const SizedBox(height: 4),
                                     Text(
                                       'Recovery is part of the process. Take it easy today!',
                                       style: TextStyle(
                                         fontSize: 14,
-                                        color: AppTheme.textSecondary,
+                                        color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                                       ),
                                     ),
                                   ],
@@ -258,12 +258,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Weekly Plan',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.textPrimary,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             Container(
@@ -368,7 +368,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       child: Container(
         padding: const EdgeInsets.all(20),
-        decoration: AppTheme.cardDecoration,
+        decoration: AppTheme.cardDecorationOf(context),
         child: Row(
           children: [
             Container(
@@ -438,17 +438,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 8),
                   Text(
                     workout.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
                       Icon(Icons.timer_outlined,
-                          size: 16, color: Colors.grey.shade600),
+                          size: 16, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                       const SizedBox(width: 4),
                       Text(
                         isCompleted && elapsedSeconds != null
@@ -457,19 +457,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                             color: isCompleted
                                 ? AppTheme.secondaryColor
-                                : Colors.grey.shade600,
+                                : Theme.of(context).colorScheme.onSurface.withAlpha(153),
                             fontSize: 14,
                             fontWeight:
                                 isCompleted ? FontWeight.w600 : FontWeight.normal),
                       ),
                       const SizedBox(width: 16),
                       Icon(Icons.local_fire_department,
-                          size: 16, color: Colors.grey.shade600),
+                          size: 16, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                       const SizedBox(width: 4),
                       Text(
                         '${workout.caloriesBurn} cal',
                         style: TextStyle(
-                            color: Colors.grey.shade600, fontSize: 14),
+                            color: Theme.of(context).colorScheme.onSurface.withAlpha(153), fontSize: 14),
                       ),
                     ],
                   ),
@@ -561,7 +561,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: AppTheme.cardDecoration,
+        decoration: AppTheme.cardDecorationOf(context),
         child: Row(
           children: [
             Container(
@@ -582,15 +582,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         workout.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: AppTheme.textPrimary,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       if (isSkipped) ...[
                         const SizedBox(width: 8),
-                        Text(
+                        const Text(
                           'Skipped',
                           style: TextStyle(
                             fontSize: 13,
@@ -609,7 +609,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       color: isCompleted
                           ? AppTheme.secondaryColor
-                          : Colors.grey.shade600,
+                          : Theme.of(context).colorScheme.onSurface.withAlpha(153),
                       fontSize: 14,
                       fontWeight:
                           isCompleted ? FontWeight.w600 : FontWeight.normal,
@@ -618,9 +618,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right,
-              color: AppTheme.textSecondary,
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
             ),
           ],
         ),
@@ -675,7 +675,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildRestDayItem(String dayName, bool isToday) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: AppTheme.cardDecoration,
+      decoration: AppTheme.cardDecorationOf(context),
       child: Row(
         children: [
           Container(
@@ -693,7 +693,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Colors.white, size: 24)
                   : Text(
                       dayName.substring(0, 3),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.secondaryColor,
@@ -712,15 +712,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: isToday
-                        ? AppTheme.textPrimary
-                        : AppTheme.textSecondary,
+                        ? Theme.of(context).colorScheme.onSurface
+                        : Theme.of(context).colorScheme.onSurface.withAlpha(153),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   isToday ? 'Recovery day — take it easy!' : 'Recovery',
                   style: TextStyle(
-                    color: Colors.grey.shade600,
+                    color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                     fontSize: 14,
                   ),
                 ),

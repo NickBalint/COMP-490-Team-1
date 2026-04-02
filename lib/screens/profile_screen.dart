@@ -38,7 +38,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Stack(
       children: [
         Container(
-          color: AppTheme.backgroundColor,
+          color: Theme.of(context).scaffoldBackgroundColor,
           child: SafeArea(
             child: SingleChildScrollView(
               child: Column(
@@ -71,19 +71,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 16),
                         Text(
                           user?.email ?? 'User',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
                           user?.fitnessLevel ?? 'Fitness Enthusiast',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
-                            color: AppTheme.textSecondary,
+                            color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -192,10 +192,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 16),
                   // App version
-                  const Text(
+                  Text(
                     'iFitness v1.0.0',
                     style: TextStyle(
-                      color: AppTheme.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                       fontSize: 12,
                     ),
                   ),
@@ -214,13 +214,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.all(32),
                 margin: const EdgeInsets.symmetric(horizontal: 48),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Column(
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
+                    const SizedBox(
                       width: 48,
                       height: 48,
                       child: CircularProgressIndicator(
@@ -229,22 +229,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             AppTheme.primaryColor),
                       ),
                     ),
-                    SizedBox(height: 20),
+                    const SizedBox(height: 20),
                     Text(
                       'Generating New Plan...',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimary,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Text(
                       'Our AI is crafting a new\npersonalized workout plan',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
-                        color: AppTheme.textSecondary,
+                        color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                       ),
                     ),
                   ],
@@ -264,16 +264,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: AppTheme.textSecondary,
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
             ),
           ),
         ),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 24),
-          decoration: AppTheme.cardDecoration,
+          decoration: AppTheme.cardDecorationOf(context),
           child: Column(
             children: items.asMap().entries.map((entry) {
               final index = entry.key;
@@ -296,24 +296,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     title: Text(
                       item.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
-                        color: AppTheme.textPrimary,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     subtitle: item.subtitle != null
                         ? Text(
                             item.subtitle!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: AppTheme.textSecondary,
+                              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                             ),
                           )
                         : null,
-                    trailing: const Icon(
+                    trailing: Icon(
                       Icons.chevron_right,
-                      color: AppTheme.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                     ),
                     onTap: item.onTap,
                   ),
@@ -366,18 +366,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 16),
                   Text(
                     plan.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${plan.fitnessLevel} • ${plan.workouts.length} workouts/week',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppTheme.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -409,9 +409,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.surface,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade200),
+                            border: Border.all(color: Theme.of(context).dividerColor),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,10 +439,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           ),
                                         Text(
                                           workout.name,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.w600,
-                                            color: AppTheme.textPrimary,
+                                            color: Theme.of(context).colorScheme.onSurface,
                                           ),
                                         ),
                                       ],
@@ -470,33 +470,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Row(
                                 children: [
                                   Icon(Icons.timer_outlined,
-                                      size: 14, color: Colors.grey.shade600),
+                                      size: 14, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                                   const SizedBox(width: 4),
                                   Text(
                                     '${workout.durationMinutes} min',
                                     style: TextStyle(
                                         fontSize: 12,
-                                        color: Colors.grey.shade600),
+                                        color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                                   ),
                                   const SizedBox(width: 12),
                                   Icon(Icons.local_fire_department,
-                                      size: 14, color: Colors.grey.shade600),
+                                      size: 14, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                                   const SizedBox(width: 4),
                                   Text(
                                     '${workout.caloriesBurn} cal',
                                     style: TextStyle(
                                         fontSize: 12,
-                                        color: Colors.grey.shade600),
+                                        color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                                   ),
                                   const SizedBox(width: 12),
                                   Icon(Icons.fitness_center,
-                                      size: 14, color: Colors.grey.shade600),
+                                      size: 14, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                                   const SizedBox(width: 4),
                                   Text(
                                     '${workout.exercises.length} exercises',
                                     style: TextStyle(
                                         fontSize: 12,
-                                        color: Colors.grey.shade600),
+                                        color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                                   ),
                                 ],
                               ),
@@ -529,9 +529,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: AppTheme.textSecondary,
+            color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
           ),
         ),
       ],
@@ -705,12 +705,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      Text(
                         'Edit Profile',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -719,12 +719,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           controller: scrollController,
                           children: [
                             // Fitness Level
-                            const Text(
+                            Text(
                               'Fitness Level',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: AppTheme.textPrimary,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -743,7 +743,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   decoration: BoxDecoration(
                                     color: isSelected
                                         ? AppTheme.primaryColor.withAlpha(25)
-                                        : Colors.white,
+                                        : Theme.of(context).colorScheme.surface,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: isSelected
@@ -766,15 +766,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                 fontWeight: FontWeight.w600,
                                                 color: isSelected
                                                     ? AppTheme.primaryColor
-                                                    : AppTheme.textPrimary,
+                                                    : Theme.of(context).colorScheme.onSurface,
                                               ),
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
                                               level['description']!,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 13,
-                                                color: AppTheme.textSecondary,
+                                                color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                                               ),
                                             ),
                                           ],
@@ -791,12 +791,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                             const SizedBox(height: 20),
                             // Equipment
-                            const Text(
+                            Text(
                               'Equipment',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: AppTheme.textPrimary,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -822,7 +822,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     decoration: BoxDecoration(
                                       color: isSelected
                                           ? AppTheme.primaryColor
-                                          : Colors.white,
+                                          : Theme.of(context).colorScheme.surface,
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
                                         color: isSelected
@@ -835,7 +835,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       style: TextStyle(
                                         color: isSelected
                                             ? Colors.white
-                                            : AppTheme.textPrimary,
+                                            : Theme.of(context).colorScheme.onSurface,
                                         fontWeight: isSelected
                                             ? FontWeight.w600
                                             : FontWeight.normal,
@@ -906,10 +906,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     'Enable notifications to receive workout reminders and progress updates.',
                     style: TextStyle(
-                        color: AppTheme.textSecondary, fontSize: 14),
+                        color: Theme.of(context).colorScheme.onSurface.withAlpha(153), fontSize: 14),
                   ),
                   const SizedBox(height: 20),
                   SwitchListTile(
@@ -1061,20 +1061,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Help Center',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Frequently Asked Questions',
                     style: TextStyle(
                       fontSize: 14,
-                      color: AppTheme.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -1085,9 +1085,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         return Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.surface,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey.shade200),
+                            border: Border.all(color: Theme.of(context).dividerColor),
                           ),
                           child: ExpansionTile(
                             tilePadding: const EdgeInsets.symmetric(
@@ -1097,18 +1097,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             shape: const Border(),
                             title: Text(
                               faq['question']!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w500,
-                                color: AppTheme.textPrimary,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             children: [
                               Text(
                                 faq['answer']!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
-                                  color: AppTheme.textSecondary,
+                                  color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                                   height: 1.5,
                                 ),
                               ),
@@ -1158,12 +1158,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Privacy Policy',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1257,22 +1257,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Workout History',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 16),
                   if (sessions.isEmpty)
-                    const Center(
+                    Center(
                       child: Padding(
-                        padding: EdgeInsets.all(32),
+                        padding: const EdgeInsets.all(32),
                         child: Text(
                           'No workouts yet. Start your first workout!',
-                          style: TextStyle(color: AppTheme.textSecondary),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                         ),
                       ),
                     )
@@ -1324,9 +1324,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             subtitle: Text('$dateStr • $statusLabel'),
                             trailing: Text(
                               duration,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary,
+                                color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                               ),
                             ),
                           );
@@ -1409,18 +1409,18 @@ class _PolicySection extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             body,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
-              color: AppTheme.textSecondary,
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
               height: 1.5,
             ),
           ),

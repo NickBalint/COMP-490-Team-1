@@ -205,7 +205,16 @@ class AppTheme {
     );
   }
 
-  // Box decorations
+  // Box decorations (theme-aware)
+  static BoxDecoration cardDecorationOf(BuildContext context) => BoxDecoration(
+    color: Theme.of(context).colorScheme.surface,
+    borderRadius: BorderRadius.circular(16),
+    boxShadow: [
+      BoxShadow(color: cardShadow, blurRadius: 20, offset: const Offset(0, 4)),
+    ],
+  );
+
+  /// Legacy getter kept for compatibility — prefer [cardDecorationOf] in screens.
   static BoxDecoration get cardDecoration => BoxDecoration(
     color: surfaceColor,
     borderRadius: BorderRadius.circular(16),

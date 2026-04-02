@@ -104,9 +104,9 @@ class _SetupScreenState extends State<SetupScreen> {
                         child: Container(
                           height: 4,
                           decoration: BoxDecoration(
-                            color: _currentStep >= 1 
-                                ? AppTheme.primaryColor 
-                                : Colors.grey.shade300,
+                            color: _currentStep >= 1
+                                ? AppTheme.primaryColor
+                                : Theme.of(context).colorScheme.onSurface.withAlpha(77),
                             borderRadius: BorderRadius.circular(2),
                           ),
                         ),
@@ -116,8 +116,8 @@ class _SetupScreenState extends State<SetupScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Step ${_currentStep + 1} of 2',
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                       fontSize: 14,
                     ),
                   ),
@@ -170,20 +170,20 @@ class _SetupScreenState extends State<SetupScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "What's your fitness level?",
             style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             "This helps us personalize your workout plan",
             style: TextStyle(
               fontSize: 16,
-              color: AppTheme.textSecondary,
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
             ),
           ),
           const SizedBox(height: 32),
@@ -201,7 +201,7 @@ class _SetupScreenState extends State<SetupScreen> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primaryColor.withOpacity(0.1) : Colors.white,
+          color: isSelected ? AppTheme.primaryColor.withOpacity(0.1) : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isSelected ? AppTheme.primaryColor : Colors.grey.shade200,
@@ -235,15 +235,15 @@ class _SetupScreenState extends State<SetupScreen> {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? AppTheme.primaryColor : AppTheme.textPrimary,
+                      color: isSelected ? AppTheme.primaryColor : Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     level['description'],
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppTheme.textSecondary,
+                      color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                     ),
                   ),
                 ],
@@ -267,20 +267,20 @@ class _SetupScreenState extends State<SetupScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'What equipment do you have?',
             style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.bold,
-              color: AppTheme.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             "Select all that apply",
             style: TextStyle(
               fontSize: 16,
-              color: AppTheme.textSecondary,
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
             ),
           ),
           const SizedBox(height: 32),
@@ -309,7 +309,7 @@ class _SetupScreenState extends State<SetupScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primaryColor : Colors.white,
+          color: isSelected ? AppTheme.primaryColor : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? AppTheme.primaryColor : Colors.grey.shade300,
@@ -321,13 +321,13 @@ class _SetupScreenState extends State<SetupScreen> {
             Icon(
               equipment['icon'],
               size: 20,
-              color: isSelected ? Colors.white : AppTheme.textPrimary,
+              color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
             ),
             const SizedBox(width: 8),
             Text(
               equipment['name'],
               style: TextStyle(
-                color: isSelected ? Colors.white : AppTheme.textPrimary,
+                color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
               ),
             ),

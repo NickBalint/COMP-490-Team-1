@@ -376,11 +376,11 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                           const SizedBox(height: 8),
                           Text(
                             _formatDuration(_completedSeconds),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 48,
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.textPrimary,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
@@ -422,11 +422,11 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                           const SizedBox(height: 8),
                           Text(
                             _formatDuration(_displaySeconds),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 48,
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.textPrimary,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                           if (isPaused)
@@ -477,11 +477,11 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                           const SizedBox(height: 8),
                           Text(
                             _formatDuration(_todayCompleted!.elapsedSeconds),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 48,
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.textPrimary,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
@@ -522,11 +522,11 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'Streak reset to 0',
                             style: TextStyle(
                               fontSize: 14,
-                              color: AppTheme.textSecondary,
+                              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
                             ),
                           ),
                         ],
@@ -539,10 +539,10 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                   // Exercises
                   Text(
                     'Exercises (${workout.exercises.length})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -553,12 +553,12 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                   // History
                   if (!_loadingHistory && _history.isNotEmpty) ...[
                     const SizedBox(height: 24),
-                    const Text(
+                    Text(
                       'History',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -580,7 +580,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
               bottom: MediaQuery.of(context).padding.bottom + 16,
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withAlpha(13),
@@ -803,7 +803,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: AppTheme.cardDecoration,
+      decoration: AppTheme.cardDecorationOf(context),
       child: Row(
         children: [
           Container(
@@ -834,10 +834,10 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
               children: [
                 Text(
                   exercise.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 if (exercise.equipment != null) ...[
@@ -845,14 +845,14 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                   Text(
                     exercise.equipment!,
                     style:
-                        TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                   ),
                 ] else ...[
                   const SizedBox(height: 4),
                   Text(
                     'Bodyweight',
                     style:
-                        TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withAlpha(153)),
                   ),
                 ],
               ],
@@ -861,7 +861,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: AppTheme.backgroundColor,
+              color: Theme.of(context).scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -911,7 +911,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: AppTheme.cardDecoration,
+      decoration: AppTheme.cardDecorationOf(context),
       child: Row(
         children: [
           Icon(statusIcon, color: statusColor, size: 24),
@@ -919,19 +919,19 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
           Expanded(
             child: Text(
               dateStr,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: AppTheme.textPrimary,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ),
           Text(
             duration,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: AppTheme.textSecondary,
-              fontFeatures: [FontFeature.tabularFigures()],
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(width: 8),
