@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    setState(() => _weekStatuses = {});
     _loadWeekStatuses();
   }
 

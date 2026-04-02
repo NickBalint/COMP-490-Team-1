@@ -151,7 +151,7 @@ IMPORTANT: You MUST include a workout for $todayName — today cannot be a rest 
       }).toList();
 
       return Workout(
-        id: 'ai_${index + 1}',
+        id: 'ai_${DateTime.now().millisecondsSinceEpoch}_${index + 1}',
         name: w['name'] as String,
         description: w['description'] as String,
         durationMinutes: w['durationMinutes'] as int,

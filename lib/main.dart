@@ -33,19 +33,30 @@ void main() async {
   final authService = AuthService();
   await authService.init();
 
-  runApp(FitnessAIApp(authService: authService));
+  // Load dark mode preference and set up theme notifier
+  final themeNotifier = ThemeNotifier();
+  await authService.loadPreferences();
+  themeNotifier.setDarkMode(authService.darkModeEnabled);
+
+  runApp(FitnessAIApp(authService: authService, themeNotifier: themeNotifier));
 }
 
 class FitnessAIApp extends StatelessWidget {
   final AuthService authService;
+  final ThemeNotifier themeNotifier;
 
-  const FitnessAIApp({super.key, required this.authService});
+  const FitnessAIApp({
+    super.key,
+    required this.authService,
+    required this.themeNotifier,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: authService),
+        ChangeNotifierProvider.value(value: themeNotifier),
         ChangeNotifierProvider(create: (_) => ChatService()),
         ChangeNotifierProxyProvider<AuthService, WorkoutService>(
           create: (_) => WorkoutService(),
@@ -55,11 +66,17 @@ class FitnessAIApp extends StatelessWidget {
           },
         ),
       ],
-      child: MaterialApp(
-        title: 'FitAI - Your Fitness Companion',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        home: _getStartScreen(),
+      child: Consumer<ThemeNotifier>(
+        builder: (context, theme, _) {
+          return MaterialApp(
+            title: 'FitAI - Your Fitness Companion',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: theme.themeMode,
+            home: _getStartScreen(),
+          );
+        },
       ),
     );
   }

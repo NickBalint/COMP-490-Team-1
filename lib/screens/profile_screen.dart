@@ -5,7 +5,7 @@ import '../services/ai_workout_service.dart';
 import '../services/auth_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
-import '../theme/equipment_icons.dart';
+// ThemeNotifier is exported from app_theme.dart
 import 'login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -111,19 +111,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           onTap: () => _handleRegeneratePlan(context),
                         ),
                       ],
-                    ),
-
-                  // Equipment
-                  if (user?.equipment != null && user!.equipment!.isNotEmpty)
-                    _buildSettingsSection(
-                      'My Equipment',
-                      user.equipment!
-                          .map((eq) => _SettingItem(
-                                icon: EquipmentIcons.getIcon(eq),
-                                title: eq,
-                                onTap: () => _showEditProfileSheet(context),
-                              ))
-                          .toList(),
                     ),
 
                   // Account
@@ -959,6 +946,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _showDarkModeDialog(BuildContext context) {
     final authService = context.read<AuthService>();
+    final themeNotifier = context.read<ThemeNotifier>();
 
     showDialog(
       context: context,
@@ -975,8 +963,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   const Text(
                     'Toggle dark mode for a more comfortable viewing experience in low-light environments.',
-                    style: TextStyle(
-                        color: AppTheme.textSecondary, fontSize: 14),
+                    style: TextStyle(fontSize: 14),
                   ),
                   const SizedBox(height: 20),
                   SwitchListTile(
@@ -991,17 +978,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     contentPadding: EdgeInsets.zero,
                     onChanged: (value) {
                       authService.setDarkMode(value);
+                      themeNotifier.setDarkMode(value);
                       setDialogState(() {});
                     },
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Your preference has been saved. Full theme switching will be available in a future update.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade500,
-                      fontStyle: FontStyle.italic,
-                    ),
                   ),
                 ],
               ),
