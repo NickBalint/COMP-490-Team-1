@@ -16,17 +16,18 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Map<String, Map<String, dynamic>> _weekStatuses = {};
+  bool _statusesLoaded = false;
 
   @override
   void initState() {
     super.initState();
-    _loadWeekStatuses();
+    // _loadWeekStatuses is called in didChangeDependencies (runs right after initState)
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    setState(() => _weekStatuses = {});
+    _statusesLoaded = false;
     _loadWeekStatuses();
   }
 
@@ -34,7 +35,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final statuses =
         await context.read<WorkoutService>().getWeekSessionStatuses();
     if (mounted) {
-      setState(() => _weekStatuses = statuses);
+      setState(() {
+        _weekStatuses = statuses;
+        _statusesLoaded = true;
+      });
     }
   }
 
@@ -131,17 +135,17 @@ class _HomeScreenState extends State<HomeScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
                                 _buildProgressItem(
-                                  '${user?.workoutsCompleted ?? 0}',
+                                  user?.workoutsCompleted ?? 0,
                                   'Workouts',
                                   Icons.fitness_center,
                                 ),
                                 _buildProgressItem(
-                                  '${user?.streakDays ?? 0}',
+                                  user?.streakDays ?? 0,
                                   'Day Streak',
                                   Icons.local_fire_department,
                                 ),
                                 _buildProgressItem(
-                                  '${user?.caloriesBurned ?? 0}',
+                                  user?.caloriesBurned ?? 0,
                                   'Calories',
                                   Icons.bolt,
                                 ),
@@ -191,7 +195,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
 
                     // Today's Workout
-                    if (todaysWorkout != null) ...[
+                    if (!_statusesLoaded && plan != null) ...[
+                      // Skeleton for today's workout card
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: _buildSkeletonCard(context, height: 120),
+                      ),
+                    ] else if (todaysWorkout != null) ...[
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Text(
@@ -293,14 +303,50 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Full week schedule (including rest days)
-                      ..._buildFullWeekSchedule(context, plan),
+                      // Skeleton or real schedule
+                      if (!_statusesLoaded)
+                        ...List.generate(
+                          plan.workouts.length.clamp(0, 7),
+                          (_) => Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 24, vertical: 6),
+                            child: _buildSkeletonCard(context, height: 82),
+                          ),
+                        )
+                      else
+                        ..._buildFullWeekSchedule(context, plan),
                     ],
 
                     const SizedBox(height: 100),
                   ],
                 ),
               ),
+      ),
+    );
+  }
+
+  Widget _buildSkeletonCard(BuildContext context, {required double height}) {
+    final shimmerBase = Theme.of(context).colorScheme.onSurface.withAlpha(15);
+    final shimmerHighlight = Theme.of(context).colorScheme.onSurface.withAlpha(30);
+    return Container(
+      width: double.infinity,
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: shimmerBase,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: _ShimmerEffect(
+          baseColor: shimmerBase,
+          highlightColor: shimmerHighlight,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: shimmerBase,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -312,7 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'Good Evening';
   }
 
-  Widget _buildProgressItem(String value, String label, IconData icon) {
+  Widget _buildProgressItem(int value, String label, IconData icon) {
     return Column(
       children: [
         Container(
@@ -325,13 +371,21 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Icon(icon, color: Colors.white, size: 24),
         ),
         const SizedBox(height: 12),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-          ),
+        TweenAnimationBuilder<int>(
+          tween: IntTween(begin: 0, end: value),
+          duration: const Duration(milliseconds: 900),
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedValue, _) {
+            return Text(
+              '$animatedValue',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 4),
         Text(
@@ -729,6 +783,71 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ShimmerEffect extends StatefulWidget {
+  final Color baseColor;
+  final Color highlightColor;
+  final Widget child;
+
+  const _ShimmerEffect({
+    required this.baseColor,
+    required this.highlightColor,
+    required this.child,
+  });
+
+  @override
+  State<_ShimmerEffect> createState() => _ShimmerEffectState();
+}
+
+class _ShimmerEffectState extends State<_ShimmerEffect>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return ShaderMask(
+          shaderCallback: (bounds) {
+            return LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                widget.baseColor,
+                widget.highlightColor,
+                widget.baseColor,
+              ],
+              stops: [
+                (_controller.value - 0.3).clamp(0.0, 1.0),
+                _controller.value,
+                (_controller.value + 0.3).clamp(0.0, 1.0),
+              ],
+            ).createShader(bounds);
+          },
+          blendMode: BlendMode.srcATop,
+          child: child,
+        );
+      },
+      child: widget.child,
     );
   }
 }

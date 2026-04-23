@@ -72,6 +72,72 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _handleForgotPassword() async {
+    final email = _emailController.text.trim();
+    final controller = TextEditingController(text: email);
+
+    final resetEmail = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Reset Password'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Enter your email and we will send you a password reset link.',
+                style: TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.email_outlined),
+                ),
+                autofocus: true,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: const Text('Send Link'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (resetEmail == null || resetEmail.isEmpty || !mounted) return;
+
+    final authService = context.read<AuthService>();
+    final error = await authService.sendPasswordResetEmail(resetEmail);
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ?? 'Password reset link sent to $resetEmail. Check your inbox.',
+        ),
+        backgroundColor:
+            error == null ? AppTheme.secondaryColor : AppTheme.accentColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -84,14 +150,12 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 60),
               // Logo and title
               Center(
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: AppTheme.gradientCardDecoration,
-                  child: const Icon(
-                    Icons.fitness_center,
-                    size: 50,
-                    color: Colors.white,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset(
+                    'Glossy purple _iF_ app icon.png',
+                    width: 100,
+                    height: 100,
                   ),
                 ),
               ),
@@ -170,7 +234,25 @@ class _LoginScreenState extends State<LoginScreen> {
                 onChanged: (_) => setState(() => _errorMessage = null),
                 enabled: !_isLoading,
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 8),
+              // Forgot password link
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _isLoading ? null : _handleForgotPassword,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text(
+                    'Forgot Password?',
+                    style: TextStyle(
+                      color: AppTheme.primaryColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               // Login button
               ElevatedButton(
                 onPressed: _isLoading ? null : _handleLogin,

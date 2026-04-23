@@ -17,7 +17,7 @@ class EquipmentIcons {
         return Icons.self_improvement;
       case 'pull-up bar':
       case 'pull up bar':
-        return Icons.sports_gymnastics;
+        return Icons.drag_handle;
       case 'kettlebell':
         return Icons.sports_handball;
       case 'jump rope':

@@ -6,6 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'services/chat_service.dart';
+import 'services/notification_service.dart';
 import 'services/workout_service.dart';
 import 'theme/app_theme.dart';
 import 'screens/login_screen.dart';
@@ -37,6 +38,9 @@ void main() async {
   final themeNotifier = ThemeNotifier();
   await authService.loadPreferences();
   themeNotifier.setDarkMode(authService.darkModeEnabled);
+
+  // Initialize local notifications
+  await NotificationService().init();
 
   runApp(FitnessAIApp(authService: authService, themeNotifier: themeNotifier));
 }

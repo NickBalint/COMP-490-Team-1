@@ -171,6 +171,40 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// Send a password reset email.
+  /// Returns null on success, or an error message string on failure.
+  Future<String?> sendPasswordResetEmail(String email) async {
+    try {
+      await _firebaseAuth.sendPasswordResetEmail(email: email.trim());
+      return null;
+    } on firebase_auth.FirebaseAuthException catch (e) {
+      switch (e.code) {
+        case 'user-not-found':
+          return 'No account found with this email.';
+        case 'invalid-email':
+          return 'Please enter a valid email address.';
+        default:
+          return 'Failed to send reset email: ${e.message}';
+      }
+    } catch (e, stackTrace) {
+      debugPrint('Password reset error: $e\n$stackTrace');
+      return 'Error: $e';
+    }
+  }
+
+  /// Update the user's photo URL in Firestore.
+  Future<void> updatePhotoUrl(String? photoUrl) async {
+    if (_currentUser == null) return;
+
+    _currentUser = _currentUser!.copyWith(photoUrl: photoUrl);
+    await _firestore
+        .collection('users')
+        .doc(_currentUser!.uid)
+        .update({'photoUrl': photoUrl});
+
+    notifyListeners();
+  }
+
   /// Log out the current user.
   Future<void> logOut() async {
     await _firebaseAuth.signOut();

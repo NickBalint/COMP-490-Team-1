@@ -1,8 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/ai_workout_service.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
 // ThemeNotifier is exported from app_theme.dart
@@ -18,6 +22,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isRegenerating = false;
   bool _preferencesLoaded = false;
+  bool _isUploadingPhoto = false;
 
   @override
   void didChangeDependencies() {
@@ -49,23 +54,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(
                       children: [
-                        // Avatar
-                        Container(
-                          width: 100,
-                          height: 100,
-                          decoration: BoxDecoration(
-                            gradient: AppTheme.primaryGradient,
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: Center(
-                            child: Text(
-                              user?.email.substring(0, 1).toUpperCase() ?? 'U',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 40,
-                                fontWeight: FontWeight.bold,
+                        // Avatar (tap to change)
+                        GestureDetector(
+                          onTap: _isUploadingPhoto
+                              ? null
+                              : () => _handlePickProfilePicture(context),
+                          child: Stack(
+                            children: [
+                              Container(
+                                width: 100,
+                                height: 100,
+                                decoration: BoxDecoration(
+                                  gradient: user?.photoUrl == null
+                                      ? AppTheme.primaryGradient
+                                      : null,
+                                  borderRadius: BorderRadius.circular(50),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(50),
+                                  child: _buildAvatarContent(user),
+                                ),
                               ),
-                            ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primaryColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Theme.of(context).scaffoldBackgroundColor,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: _isUploadingPhoto
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(6),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.camera_alt,
+                                          color: Colors.white,
+                                          size: 16,
+                                        ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -121,6 +160,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         icon: Icons.person_outline,
                         title: 'Edit Profile',
                         onTap: () => _showEditProfileSheet(context),
+                      ),
+                      _SettingItem(
+                        icon: Icons.lock_outline,
+                        title: 'Change Password',
+                        onTap: () => _handleChangePassword(context),
                       ),
                       _SettingItem(
                         icon: Icons.history,
@@ -645,6 +689,188 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  // ─── Profile Picture ───────────────────────────────────
+
+  Widget _buildAvatarContent(User? user) {
+    final photoUrl = user?.photoUrl;
+    if (photoUrl != null && photoUrl.isNotEmpty) {
+      try {
+        final bytes = base64Decode(photoUrl);
+        return Image.memory(
+          bytes,
+          width: 100,
+          height: 100,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+        );
+      } catch (_) {
+        // Fall through to default avatar
+      }
+    }
+    return Center(
+      child: Text(
+        user?.email.substring(0, 1).toUpperCase() ?? 'U',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 40,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handlePickProfilePicture(BuildContext context) async {
+    final authService = context.read<AuthService>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            if (authService.currentUser?.photoUrl != null)
+              ListTile(
+                leading: const Icon(Icons.delete_outline,
+                    color: AppTheme.accentColor),
+                title: const Text('Remove photo',
+                    style: TextStyle(color: AppTheme.accentColor)),
+                onTap: () => Navigator.pop(ctx, null),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (!context.mounted) return;
+
+    // Handle removal
+    if (source == null) {
+      if (authService.currentUser?.photoUrl == null) return;
+      setState(() => _isUploadingPhoto = true);
+      try {
+        await authService.updatePhotoUrl(null);
+      } finally {
+        if (mounted) setState(() => _isUploadingPhoto = false);
+      }
+      return;
+    }
+
+    // Pick image
+    final picker = ImagePicker();
+    final XFile? picked;
+    try {
+      picked = await picker.pickImage(
+        source: source,
+        maxWidth: 400,
+        maxHeight: 400,
+        imageQuality: 70,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Failed to pick image: $e'),
+          backgroundColor: AppTheme.accentColor,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (picked == null) return;
+
+    setState(() => _isUploadingPhoto = true);
+    try {
+      final bytes = await File(picked.path).readAsBytes();
+      // Firestore documents are capped at ~1MB; enforce a safe limit for the
+      // base64 payload (base64 adds ~33% overhead).
+      if (bytes.lengthInBytes > 700 * 1024) {
+        throw Exception('Image too large. Please choose a smaller photo.');
+      }
+      final encoded = base64Encode(bytes);
+      await authService.updatePhotoUrl(encoded);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text('Profile picture updated!'),
+          backgroundColor: AppTheme.secondaryColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Failed to upload: $e'),
+          backgroundColor: AppTheme.accentColor,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
+  }
+
+  // ─── Change Password ───────────────────────────────────
+
+  Future<void> _handleChangePassword(BuildContext context) async {
+    final authService = context.read<AuthService>();
+    final email = authService.currentUser?.email;
+    if (email == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Change Password'),
+        content: Text(
+          'We will send a password reset link to $email. Follow the link to set a new password.',
+          style: const TextStyle(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Send Link'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    final error = await authService.sendPasswordResetEmail(email);
+
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ?? 'Password reset link sent to $email. Check your inbox.',
+        ),
+        backgroundColor:
+            error == null ? AppTheme.secondaryColor : AppTheme.accentColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
   // ─── 2. Edit Profile ────────────────────────────────────
 
   void _showEditProfileSheet(BuildContext context) {
@@ -892,6 +1118,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _showNotificationsDialog(BuildContext context) {
     final authService = context.read<AuthService>();
+    final workoutService = context.read<WorkoutService>();
+    final notificationService = NotificationService();
 
     showDialog(
       context: context,
@@ -907,13 +1135,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Enable notifications to receive workout reminders and progress updates.',
+                    'Receive a workout reminder at 9 AM local time on each day you have a scheduled workout.',
                     style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface.withAlpha(153), fontSize: 14),
                   ),
                   const SizedBox(height: 20),
                   SwitchListTile(
-                    title: const Text('Push Notifications'),
+                    title: const Text('Workout Reminders'),
                     subtitle: Text(enabled ? 'Enabled' : 'Disabled'),
                     value: enabled,
                     activeTrackColor: AppTheme.primaryColor.withAlpha(128),
@@ -922,8 +1150,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ? AppTheme.primaryColor
                             : null),
                     contentPadding: EdgeInsets.zero,
-                    onChanged: (value) {
-                      authService.toggleNotifications(value);
+                    onChanged: (value) async {
+                      if (value) {
+                        final granted =
+                            await notificationService.requestPermissions();
+                        if (!granted) {
+                          if (!ctx.mounted) return;
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(
+                              content: const Text(
+                                'Notification permission denied. Please enable it in system settings.',
+                              ),
+                              backgroundColor: AppTheme.accentColor,
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10)),
+                            ),
+                          );
+                          return;
+                        }
+                        await notificationService.scheduleWorkoutReminders(
+                          workoutService.activePlan,
+                        );
+                      } else {
+                        await notificationService.cancelAll();
+                      }
+                      await authService.toggleNotifications(value);
                       setDialogState(() {});
                     },
                   ),

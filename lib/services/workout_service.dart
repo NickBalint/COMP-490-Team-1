@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/models.dart';
 import '../utils/pst_time.dart';
+import 'notification_service.dart';
 
 class WorkoutService extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -103,6 +104,14 @@ class WorkoutService extends ChangeNotifier {
 
     // Update local state with Firestore doc ID
     _activePlan = WorkoutPlan.fromMap(newDocRef.id, plan.toMap());
+
+    // Reschedule notifications for the new plan
+    try {
+      await NotificationService().scheduleWorkoutReminders(_activePlan);
+    } catch (e) {
+      debugPrint('Failed to schedule notifications: $e');
+    }
+
     notifyListeners();
   }
 
@@ -128,6 +137,14 @@ class WorkoutService extends ChangeNotifier {
 
     _activePlan = null;
     _activeSession = null;
+
+    // Cancel notifications since there's no plan
+    try {
+      await NotificationService().cancelAll();
+    } catch (e) {
+      debugPrint('Failed to cancel notifications: $e');
+    }
+
     notifyListeners();
   }
 
