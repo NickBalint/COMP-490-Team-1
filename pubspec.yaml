@@ -42,6 +42,10 @@ dependencies:
   flutter_dotenv: ^5.2.1
   http: ^1.2.2
   flutter_markdown: ^0.7.7+1
+  flutter_local_notifications: ^21.0.0
+  timezone: ^0.11.0
+  image_picker: ^1.2.1
+  flutter_timezone: ^5.0.2
 
 dev_dependencies:
   flutter_test:
@@ -55,6 +59,18 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   fake_cloud_firestore: ^3.1.0
   firebase_auth_mocks: ^0.14.2
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  web:
+    generate: true
+  windows:
+    generate: true
+  image_path: "Glossy purple _iF_ app icon.png"
+  adaptive_icon_background: "#6C63FF"
+  adaptive_icon_foreground: "Glossy purple _iF_ app icon.png"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -69,6 +85,7 @@ flutter:
 
   assets:
     - .env
+    - Glossy purple _iF_ app icon.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

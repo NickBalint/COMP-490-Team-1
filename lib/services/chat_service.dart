@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import '../models/models.dart';
+import '../utils/pst_time.dart';
 import 'workout_service.dart';
 
 class ChatService extends ChangeNotifier {
@@ -23,10 +24,13 @@ class ChatService extends ChangeNotifier {
 You are an iFitness AI workout assistant. You help users with fitness, workout plans, nutrition, exercise form, recovery, and health-related questions.
 
 RULES:
-- ONLY answer questions related to fitness, workouts, exercise, nutrition, health, wellness, and the user's workout plan.
-- If the user asks something off-topic (politics, coding, math, etc.), politely refuse and redirect them to fitness topics.
+- Answer ANY question related to fitness, workouts, exercise, nutrition, health, wellness, recovery, stretching, form, motivation, or general workout advice — even if the user does not have an active workout plan.
+- You can give general fitness advice, recommend exercises, explain proper form, suggest routines, discuss nutrition, and answer health/wellness questions.
+- If the user asks something completely off-topic (politics, coding, math, etc.), politely refuse and redirect them to fitness topics.
 - Be encouraging, supportive, and knowledgeable.
 - Keep responses concise but helpful.
+- Use the current date and day of the week provided in the context to answer time-related questions accurately.
+- When the user asks about exercises or workouts, FIRST reference the exercises already in their current plan (if they have one) before suggesting additional ones. This helps the user see how your advice connects to what they are already doing.
 
 WORKOUT PLAN MODIFICATION:
 When the user asks to modify their workout plan (add a workout, remove a workout, swap a workout, change difficulty, etc.), you MUST respond with:
@@ -77,6 +81,18 @@ To REPLACE THE ENTIRE PLAN (e.g., "make all workouts harder", "change my whole p
 }
 <<<END_ACTION>>>
 
+To MODIFY EXERCISES within a workout on a specific day (e.g., "remove calf raises from Tuesday", "add push-ups to Monday", "swap squats for lunges on Wednesday"):
+<<<ACTION>>>
+{
+  "action": "modify_exercises",
+  "day": "Tuesday",
+  "exercises": [
+    {"name": "Exercise Name", "sets": 3, "reps": 12, "durationSeconds": null, "equipment": null}
+  ]
+}
+<<<END_ACTION>>>
+For modify_exercises, provide the COMPLETE updated exercise list for that day's workout. Keep all existing exercises that should stay, remove the ones the user wants removed, and add any new ones.
+
 For imageIcon use: \u{1F3CB}\u{FE0F} (strength), \u{1F525} (HIIT/cardio), \u{1F4AA} (upper body), \u{1F9B5} (legs), \u{1F9D8} (flexibility/yoga), \u{1F3C3} (running/cardio), \u{1F3AF} (core)
 For dayOfWeek use exactly one of: Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday
 
@@ -84,6 +100,8 @@ IMPORTANT:
 - Always check the user's current plan context before making changes.
 - Never schedule two workouts on the same day unless replacing.
 - If removing a workout, only remove if it exists on that day.
+- When the user asks to change individual exercises within a workout, use modify_exercises — do NOT use remove_workout.
+- Only use remove_workout when the user wants to remove an entire workout day from the plan.
 - When the user has no active plan, tell them to generate one first from the Workout Plan screen.
 ''';
 
@@ -225,11 +243,18 @@ IMPORTANT:
 
   /// Builds a context string describing the user's current active workout plan.
   String _buildPlanContext(WorkoutService? workoutService) {
-    if (workoutService == null) return '';
+    final now = PstTime.now();
+    final todayName = PstTime.todayName();
+    final dateStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final timeContext = 'Today is $todayName, $dateStr.';
+
+    if (workoutService == null) {
+      return timeContext;
+    }
 
     final plan = workoutService.activePlan;
     if (plan == null) {
-      return 'The user does not currently have an active workout plan.';
+      return '$timeContext\nThe user does not currently have an active workout plan.';
     }
 
     final workoutsJson = plan.workouts.map((w) => {
@@ -249,7 +274,18 @@ IMPORTANT:
       }).toList(),
     }).toList();
 
-    return '''The user's current active workout plan:
+    // Find today's workout
+    final todaysWorkout = plan.workouts
+        .where((w) => w.dayOfWeek == todayName)
+        .toList();
+    final todayInfo = todaysWorkout.isNotEmpty
+        ? 'Today\'s workout ($todayName): ${todaysWorkout.first.name}'
+        : 'Today ($todayName) is a rest day — no workout scheduled.';
+
+    return '''$timeContext
+$todayInfo
+
+The user's current active workout plan:
 - Plan name: ${plan.name}
 - Fitness level: ${plan.fitnessLevel}
 - Equipment: ${plan.equipment.join(', ')}
@@ -325,6 +361,38 @@ IMPORTANT:
         final newWorkout = _parseWorkoutFromAction(workoutData, updatedWorkouts.length);
         updatedWorkouts.removeWhere((w) => w.dayOfWeek == day);
         updatedWorkouts.add(newWorkout);
+        break;
+
+      case 'modify_exercises':
+        final day = action['day'] as String;
+        final exercisesList = action['exercises'] as List<dynamic>;
+        final existingIndex = updatedWorkouts.indexWhere((w) => w.dayOfWeek == day);
+        if (existingIndex == -1) {
+          throw Exception('No workout found on $day to modify.');
+        }
+        final existing = updatedWorkouts[existingIndex];
+        final newExercises = exercisesList.map((e) {
+          final ex = e as Map<String, dynamic>;
+          return Exercise(
+            name: ex['name'] as String,
+            sets: ex['sets'] as int,
+            reps: (ex['reps'] as int?) ?? 1,
+            durationSeconds: ex['durationSeconds'] as int?,
+            equipment: ex['equipment'] as String?,
+          );
+        }).toList();
+        updatedWorkouts[existingIndex] = Workout(
+          id: existing.id,
+          name: existing.name,
+          description: existing.description,
+          durationMinutes: existing.durationMinutes,
+          difficulty: existing.difficulty,
+          category: existing.category,
+          imageIcon: existing.imageIcon,
+          caloriesBurn: existing.caloriesBurn,
+          dayOfWeek: existing.dayOfWeek,
+          exercises: newExercises,
+        );
         break;
 
       case 'replace_all_workouts':

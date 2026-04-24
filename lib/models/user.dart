@@ -7,6 +7,7 @@ class User {
   int workoutsCompleted;
   int streakDays;
   int caloriesBurned;
+  String? photoUrl;
 
   User({
     required this.uid,
@@ -17,6 +18,7 @@ class User {
     this.workoutsCompleted = 0,
     this.streakDays = 0,
     this.caloriesBurned = 0,
+    this.photoUrl,
   });
 
   User copyWith({
@@ -28,6 +30,7 @@ class User {
     int? workoutsCompleted,
     int? streakDays,
     int? caloriesBurned,
+    String? photoUrl,
   }) {
     return User(
       uid: uid ?? this.uid,
@@ -38,6 +41,7 @@ class User {
       workoutsCompleted: workoutsCompleted ?? this.workoutsCompleted,
       streakDays: streakDays ?? this.streakDays,
       caloriesBurned: caloriesBurned ?? this.caloriesBurned,
+      photoUrl: photoUrl ?? this.photoUrl,
     );
   }
 
@@ -52,6 +56,7 @@ class User {
       'workoutsCompleted': workoutsCompleted,
       'streakDays': streakDays,
       'caloriesBurned': caloriesBurned,
+      'photoUrl': photoUrl,
     };
   }
 
@@ -68,6 +73,7 @@ class User {
       workoutsCompleted: map['workoutsCompleted'] ?? 0,
       streakDays: map['streakDays'] ?? 0,
       caloriesBurned: map['caloriesBurned'] ?? 0,
+      photoUrl: map['photoUrl'],
     );
   }
 }

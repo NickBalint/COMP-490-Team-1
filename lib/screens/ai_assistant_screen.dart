@@ -72,17 +72,12 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                gradient: AppTheme.primaryGradient,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.smart_toy,
-                color: Colors.white,
-                size: 20,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'Glossy purple _iF_ app icon.png',
+                width: 36,
+                height: 36,
               ),
             ),
             const SizedBox(width: 12),
@@ -90,7 +85,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'AI Assistant',
+                  'iFitness AI',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -165,17 +160,12 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isUser) ...[
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                gradient: AppTheme.primaryGradient,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.smart_toy,
-                color: Colors.white,
-                size: 18,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'Glossy purple _iF_ app icon.png',
+                width: 32,
+                height: 32,
               ),
             ),
             const SizedBox(width: 8),
@@ -497,7 +487,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.info_outline),
-                title: const Text('About AI Assistant'),
+                title: const Text('About iFitness AI'),
                 onTap: () {
                   Navigator.pop(context);
                   _showAboutDialog(context);
@@ -519,7 +509,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          title: const Text('About AI Assistant'),
+          title: const Text('About iFitness AI'),
           content: const Text(
             'Your AI-powered fitness assistant, built with OpenAI. '
             'Ask about workouts, nutrition, recovery, or modify your '
