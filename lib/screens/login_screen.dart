@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import 'signup_screen.dart';
 import 'main_navigation.dart';
 import 'setup_screen.dart';
+import 'verify_email_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -56,7 +57,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (success) {
       final user = authService.currentUser;
-      if (user != null && !user.hasCompletedSetup) {
+      if (!authService.isEmailVerified) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const VerifyEmailScreen()),
+        );
+      } else if (user != null && !user.hasCompletedSetup) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const SetupScreen()),
         );
@@ -73,67 +78,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleForgotPassword() async {
-    final email = _emailController.text.trim();
-    final controller = TextEditingController(text: email);
-
-    final resetEmail = await showDialog<String>(
+    await showDialog<void>(
       context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Reset Password'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Enter your email and we will send you a password reset link.',
-                style: TextStyle(fontSize: 14),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email_outlined),
-                ),
-                autofocus: true,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('Send Link'),
-            ),
-          ],
-        );
-      },
-    );
-
-    controller.dispose();
-
-    if (resetEmail == null || resetEmail.isEmpty || !mounted) return;
-
-    final authService = context.read<AuthService>();
-    final error = await authService.sendPasswordResetEmail(resetEmail);
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          error ?? 'Password reset link sent to $resetEmail. Check your inbox.',
-        ),
-        backgroundColor:
-            error == null ? AppTheme.secondaryColor : AppTheme.accentColor,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      barrierDismissible: false,
+      builder: (ctx) => _ForgotPasswordDialog(
+        initialEmail: _emailController.text.trim(),
+        authService: context.read<AuthService>(),
       ),
     );
   }
@@ -298,6 +248,169 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends StatefulWidget {
+  final String initialEmail;
+  final AuthService authService;
+
+  const _ForgotPasswordDialog({
+    required this.initialEmail,
+    required this.authService,
+  });
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  late final TextEditingController _controller;
+  bool _isSending = false;
+  bool _isSent = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool _isValidEmail(String email) {
+    final regex = RegExp(r'^[\w.+-]+@([\w-]+\.)+[\w-]{2,}$');
+    return regex.hasMatch(email);
+  }
+
+  Future<void> _sendResetLink() async {
+    final email = _controller.text.trim();
+
+    if (email.isEmpty) {
+      setState(() => _errorText = 'Please enter your email address.');
+      return;
+    }
+
+    if (!_isValidEmail(email)) {
+      setState(() => _errorText = 'Please enter a valid email address.');
+      return;
+    }
+
+    setState(() {
+      _isSending = true;
+      _errorText = null;
+    });
+
+    final error = await widget.authService.sendPasswordResetEmail(email);
+
+    if (!mounted) return;
+
+    if (error != null) {
+      setState(() {
+        _isSending = false;
+        _errorText = error;
+      });
+    } else {
+      setState(() {
+        _isSending = false;
+        _isSent = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final email = _controller.text.trim();
+
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text(_isSent ? 'Check Your Email' : 'Reset Password'),
+      content: _isSent
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.mark_email_read_outlined,
+                  size: 48,
+                  color: AppTheme.secondaryColor,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'A password reset link has been sent to:\n$email',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "Don't see it? Check your spam folder.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Enter your email and we will send you a password reset link.',
+                  style: TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _controller,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.send,
+                  enabled: !_isSending,
+                  onSubmitted: (_) => _sendResetLink(),
+                  onChanged: (_) {
+                    if (_errorText != null) {
+                      setState(() => _errorText = null);
+                    }
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: const Icon(Icons.email_outlined),
+                    errorText: _errorText,
+                  ),
+                  autofocus: true,
+                ),
+              ],
+            ),
+      actions: _isSent
+          ? [
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Done'),
+              ),
+            ]
+          : [
+              TextButton(
+                onPressed: _isSending ? null : () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: _isSending ? null : _sendResetLink,
+                child: _isSending
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Send Link'),
+              ),
+            ],
     );
   }
 }

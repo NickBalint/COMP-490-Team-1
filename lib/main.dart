@@ -12,6 +12,7 @@ import 'theme/app_theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_navigation.dart';
 import 'screens/setup_screen.dart';
+import 'screens/verify_email_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,7 +74,7 @@ class FitnessAIApp extends StatelessWidget {
       child: Consumer<ThemeNotifier>(
         builder: (context, theme, _) {
           return MaterialApp(
-            title: 'FitAI - Your Fitness Companion',
+            title: 'iFitness',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
@@ -89,7 +90,11 @@ class FitnessAIApp extends StatelessWidget {
     if (!authService.isLoggedIn) {
       return const LoginScreen();
     }
-    // User is logged in — check if setup is complete
+    // User is logged in — gate on email verification first
+    if (!authService.isEmailVerified) {
+      return const VerifyEmailScreen();
+    }
+    // Then check if setup is complete
     final user = authService.currentUser!;
     if (!user.hasCompletedSetup) {
       return const SetupScreen();

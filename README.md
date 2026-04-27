@@ -120,17 +120,22 @@ lib/
    cd COMP-490-Team-1
    ```
 
-2. **Create a `.env` file** in the project root:
+2. **Create your `.env` file** by copying the template and filling in real values:
+   ```bash
+   cp .env.example .env
    ```
-   OPENAI_API_KEY=your-openai-api-key-here
-   ```
+   You'll need:
+   - An OpenAI API key from [platform.openai.com](https://platform.openai.com/api-keys)
+   - Firebase config values from [Firebase Console](https://console.firebase.google.com) → Project Settings → General → Your apps. Each platform (Web, Android, iOS) has its own API key and App ID.
 
-3. **Install dependencies**
+3. **Download `google-services.json`** from Firebase Console → Project Settings → Your apps → Android → Download `google-services.json`. Place it at `android/app/google-services.json`. (For iOS, also download `GoogleService-Info.plist` and place it at `ios/Runner/GoogleService-Info.plist`.)
+
+4. **Install dependencies**
    ```bash
    flutter pub get
    ```
 
-4. **Run the app**
+5. **Run the app**
    ```bash
    flutter run
    ```

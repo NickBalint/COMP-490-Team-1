@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import 'setup_screen.dart';
+import 'verify_email_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -72,10 +72,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
     });
 
     if (success) {
-      // Account created and auto-logged in — go to setup
-      // Clear entire nav stack so user can't go back to login
+      // Account created — verification email sent.
+      // Clear entire nav stack so user can't go back to login.
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const SetupScreen()),
+        MaterialPageRoute(builder: (_) => const VerifyEmailScreen()),
         (route) => false,
       );
     } else {

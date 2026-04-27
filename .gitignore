@@ -47,6 +47,12 @@ app.*.map.json
 # Environment variables
 .env
 
+# Firebase platform config files (contain API keys / project identifiers).
+# Each developer downloads/generates their own from Firebase Console.
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
+
 # Reports and scripts
 *.docx
 *.pdf

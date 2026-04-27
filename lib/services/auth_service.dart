@@ -75,6 +75,14 @@ class AuthService extends ChangeNotifier {
           .doc(credential.user!.uid)
           .set(user.toMap());
 
+      // Send Firebase's default email verification link
+      try {
+        await credential.user!.sendEmailVerification();
+      } catch (e) {
+        debugPrint('Failed to send verification email: $e');
+        // Non-fatal — user can resend from the verification screen
+      }
+
       _currentUser = user;
       notifyListeners();
       return true;
@@ -168,6 +176,49 @@ class AuthService extends ChangeNotifier {
       _errorMessage = 'Login error: $e';
       notifyListeners();
       return false;
+    }
+  }
+
+  /// Whether the currently signed-in Firebase Auth user has verified their email.
+  /// Returns false if no user is signed in.
+  bool get isEmailVerified =>
+      _firebaseAuth.currentUser?.emailVerified ?? false;
+
+  /// Reloads the Firebase Auth user from the server so isEmailVerified
+  /// reflects the latest state (e.g. after the user clicks the verification link).
+  /// Returns true if the email is verified after the reload.
+  Future<bool> reloadAndCheckEmailVerified() async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) return false;
+    try {
+      await user.reload();
+      notifyListeners();
+      return _firebaseAuth.currentUser?.emailVerified ?? false;
+    } catch (e) {
+      debugPrint('reloadAndCheckEmailVerified error: $e');
+      return user.emailVerified;
+    }
+  }
+
+  /// (Re)send the email verification link to the currently signed-in user.
+  /// Returns null on success or an error message on failure.
+  Future<String?> sendVerificationEmail() async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) return 'You must be signed in to verify your email.';
+    if (user.emailVerified) return 'Your email is already verified.';
+    try {
+      await user.sendEmailVerification();
+      return null;
+    } on firebase_auth.FirebaseAuthException catch (e) {
+      switch (e.code) {
+        case 'too-many-requests':
+          return 'Too many requests. Please wait a minute before retrying.';
+        default:
+          return 'Failed to send verification email: ${e.message}';
+      }
+    } catch (e) {
+      debugPrint('sendVerificationEmail error: $e');
+      return 'Error: $e';
     }
   }
 
