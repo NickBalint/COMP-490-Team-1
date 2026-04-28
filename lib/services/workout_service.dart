@@ -322,18 +322,20 @@ class WorkoutService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Calculates the current streak (consecutive days with a completed session)
-  /// using PST timezone.
+  /// Calculates the current streak: consecutive *scheduled* workout days
+  /// (per the active plan) with a completed session, walking backward from
+  /// today. Rest days (days the active plan does not schedule a workout)
+  /// are skipped without breaking the streak. Scheduled days without a
+  /// completion break the streak.
+  ///
+  /// Used during completion — assumes today's workout is being completed,
+  /// so today is added to the completed-dates set.
   Future<int> _calculateStreak() async {
     if (_uid == null) return 0;
 
     final snapshot = await _sessionsRef
         .where('status', isEqualTo: 'completed')
-        .orderBy('startedAt', descending: true)
-        .limit(60)
         .get();
-
-    if (snapshot.docs.isEmpty) return 1; // today counts as day 1
 
     final completedDates = <DateTime>{};
     for (final doc in snapshot.docs) {
@@ -341,16 +343,165 @@ class WorkoutService extends ChangeNotifier {
       completedDates.add(PstTime.toPstDate(ts.toDate()));
     }
 
-    // Add today (PST) since we're about to complete a workout
+    // Add today since we're about to complete a workout.
     completedDates.add(PstTime.startOfDay());
 
+    final scheduledDays = _scheduledDayNames();
+    if (scheduledDays.isEmpty) return 1; // no plan: just count today as 1
+
+    return _walkStreakBackward(
+      startDate: PstTime.startOfDay(),
+      completedDates: completedDates,
+      scheduledDays: scheduledDays,
+    );
+  }
+
+  /// Walks backward day-by-day counting consecutive *scheduled* workout days
+  /// that have a completion. A scheduled day without completion breaks the
+  /// walk; rest days (not scheduled) are skipped without affecting the count.
+  /// Capped at 365 days for safety.
+  int _walkStreakBackward({
+    required DateTime startDate,
+    required Set<DateTime> completedDates,
+    required Set<String> scheduledDays,
+  }) {
+    const dayNames = [
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ];
     int streak = 0;
-    var checkDate = PstTime.startOfDay();
-    while (completedDates.contains(checkDate)) {
-      streak++;
-      checkDate = checkDate.subtract(const Duration(days: 1));
+    var checkDate = startDate;
+    for (int i = 0; i < 365; i++) {
+      // DateTime.weekday: Mon=1..Sun=7. Convert to Sun=0..Sat=6.
+      final dayName = dayNames[checkDate.weekday % 7];
+      final isScheduled = scheduledDays.contains(dayName);
+      if (isScheduled) {
+        if (completedDates.contains(checkDate)) {
+          streak++;
+          checkDate = checkDate.subtract(const Duration(days: 1));
+        } else {
+          break; // scheduled day with no completion → streak broken
+        }
+      } else {
+        // Rest day per current plan → skip without breaking
+        checkDate = checkDate.subtract(const Duration(days: 1));
+      }
     }
     return streak;
+  }
+
+  /// Returns the set of day-of-week names ('Monday', 'Tuesday', ...) that
+  /// the active plan schedules a workout on. Empty if no active plan.
+  Set<String> _scheduledDayNames() {
+    final plan = _activePlan;
+    if (plan == null) return {};
+    return plan.workouts
+        .map((w) => w.dayOfWeek)
+        .whereType<String>()
+        .toSet();
+  }
+
+  /// Cancels a previously completed session (used when the user picks
+  /// "Replace previous" on Start Over). Marks the session as 'cancelled'
+  /// (preserved in history but excluded from completed/streak queries) and
+  /// rolls back its contribution to the user's total counters and streak.
+  Future<void> cancelCompletedSession(WorkoutSession session) async {
+    if (_uid == null) return;
+    if (session.id.isEmpty) return;
+    if (session.status != 'completed') return;
+
+    // Mark the session as cancelled FIRST so the streak recalc sees it gone.
+    await _sessionsRef.doc(session.id).update({'status': 'cancelled'});
+
+    // Recalculate streak from remaining completed sessions (no auto-include
+    // of today, since the user hasn't completed the redo yet). If the recalc
+    // fails (e.g. missing composite index), skip the streak update rather
+    // than failing the whole operation — streak will catch up on the next
+    // completion via _calculateStreak.
+    int? newStreak;
+    try {
+      newStreak = await _recalculateStreakFromHistory();
+    } catch (e) {
+      debugPrint('Streak recalc failed, leaving streakDays unchanged: $e');
+      newStreak = null;
+    }
+
+    // Decrement counters with a transaction so they never go negative.
+    final userRef = _firestore.collection('users').doc(_uid);
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(userRef);
+      final data = snap.data() ?? {};
+      final currentWorkouts =
+          (data['workoutsCompleted'] as num?)?.toInt() ?? 0;
+      final currentCalories =
+          (data['caloriesBurned'] as num?)?.toInt() ?? 0;
+      final newWorkouts = (currentWorkouts - 1).clamp(0, 1 << 30).toInt();
+      final newCalories =
+          (currentCalories - session.caloriesBurn).clamp(0, 1 << 30).toInt();
+      final updates = <String, dynamic>{
+        'workoutsCompleted': newWorkouts,
+        'caloriesBurned': newCalories,
+      };
+      if (newStreak != null) {
+        updates['streakDays'] = newStreak;
+      }
+      tx.update(userRef, updates);
+    });
+
+    notifyListeners();
+  }
+
+  /// Recalculates streak from completed sessions in Firestore without
+  /// assuming a workout is about to be completed (unlike _calculateStreak,
+  /// which auto-adds today). Used after cancelling a previous completion
+  /// (Replace flow). If today is a scheduled workout day with no completion
+  /// (the cancellation may have left it empty), the walk starts from
+  /// yesterday so the streak through yesterday is preserved — the user can
+  /// still complete a workout later today.
+  Future<int> _recalculateStreakFromHistory() async {
+    if (_uid == null) return 0;
+
+    final snapshot = await _sessionsRef
+        .where('status', isEqualTo: 'completed')
+        .get();
+
+    final completedDates = <DateTime>{};
+    for (final doc in snapshot.docs) {
+      final ts = doc.data()['startedAt'] as Timestamp;
+      completedDates.add(PstTime.toPstDate(ts.toDate()));
+    }
+
+    final scheduledDays = _scheduledDayNames();
+    if (scheduledDays.isEmpty) return 0;
+
+    // If today is scheduled but currently has no completion, don't penalize
+    // the user yet (the day isn't over) — start the walk from yesterday.
+    const dayNames = [
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ];
+    var startDate = PstTime.startOfDay();
+    final todayName = dayNames[startDate.weekday % 7];
+    if (scheduledDays.contains(todayName) &&
+        !completedDates.contains(startDate)) {
+      startDate = startDate.subtract(const Duration(days: 1));
+    }
+
+    return _walkStreakBackward(
+      startDate: startDate,
+      completedDates: completedDates,
+      scheduledDays: scheduledDays,
+    );
   }
 
   /// Cancels/stops the active workout session without completing it.
@@ -439,8 +590,19 @@ class WorkoutService extends ChangeNotifier {
             isGreaterThanOrEqualTo: Timestamp.fromDate(cutoff))
         .get(const GetOptions(source: Source.server));
 
+    // Sort sessions by startedAt ascending so the most recent session for
+    // each workoutId overwrites earlier ones. This is what makes "Start Over"
+    // correctly show IN PROGRESS even when a completed session for the same
+    // workout already exists earlier in the day.
+    final sortedDocs = snapshot.docs.toList()
+      ..sort((a, b) {
+        final aTime = (a.data()['startedAt'] as Timestamp).toDate();
+        final bTime = (b.data()['startedAt'] as Timestamp).toDate();
+        return aTime.compareTo(bTime);
+      });
+
     final statuses = <String, Map<String, dynamic>>{};
-    for (final doc in snapshot.docs) {
+    for (final doc in sortedDocs) {
       final data = doc.data();
       final workoutId = data['workoutId'] as String;
       final status = data['status'] as String? ?? 'active';
@@ -451,17 +613,44 @@ class WorkoutService extends ChangeNotifier {
       final dayOffset = sessionPstDate.difference(weekStart).inDays;
       if (dayOffset < 0 || dayOffset > 6) continue; // outside current week
 
-      // Priority: completed > skipped > active/paused > cancelled
-      final existing = statuses[workoutId]?['status'] as String?;
-      if (existing == null ||
-          status == 'completed' ||
-          (status == 'skipped' && existing != 'completed') ||
-          (status == 'active' && existing == 'cancelled') ||
-          (status == 'paused' && existing == 'cancelled')) {
-        statuses[workoutId] = {'status': status, 'elapsedSeconds': elapsed};
-      }
+      // Most recent session for this workoutId wins (loop iterates oldest to
+      // newest, so later assignments naturally overwrite earlier ones).
+      // Cancelled sessions are ignored so they don't clobber a real status.
+      if (status == 'cancelled') continue;
+      statuses[workoutId] = {'status': status, 'elapsedSeconds': elapsed};
     }
     return statuses;
+  }
+
+  /// Returns the total calories burned from completed sessions in the
+  /// current week (Sun-Sat in PST). Cancelled and skipped sessions are
+  /// ignored. Multiple completions of the same workout in one week
+  /// (e.g. "Count both" redo flow) all contribute.
+  Future<int> getWeekCaloriesBurned() async {
+    if (_uid == null) return 0;
+
+    final weekStart = PstTime.startOfWeek();
+
+    // Single-field range query — no composite index needed. The 10-day
+    // cutoff matches getWeekSessionStatuses for consistency and covers any
+    // week-boundary edge case.
+    final cutoff = DateTime.now().subtract(const Duration(days: 10));
+    final snapshot = await _sessionsRef
+        .where('startedAt',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(cutoff))
+        .get(const GetOptions(source: Source.server));
+
+    int total = 0;
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      if ((data['status'] as String?) != 'completed') continue;
+      final sessionTime = (data['startedAt'] as Timestamp).toDate();
+      final sessionPstDate = PstTime.toPstDate(sessionTime);
+      final dayOffset = sessionPstDate.difference(weekStart).inDays;
+      if (dayOffset < 0 || dayOffset > 6) continue; // outside current week
+      total += (data['caloriesBurn'] as num?)?.toInt() ?? 0;
+    }
+    return total;
   }
 
   /// Returns recent workout sessions, newest first.

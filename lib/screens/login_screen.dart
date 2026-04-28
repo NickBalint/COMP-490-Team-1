@@ -103,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: Image.asset(
-                    'Glossy purple _iF_ app icon.png',
+                    'new_logo.png',
                     width: 100,
                     height: 100,
                   ),

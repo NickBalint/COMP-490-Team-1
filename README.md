@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Glossy purple _iF_ app icon.png" alt="iFitness Logo" width="120" height="120" style="border-radius: 20px;" />
+  <img src="new_logo.png" alt="iFitness Logo" width="120" height="120" style="border-radius: 20px;" />
 </p>
 
 <h1 align="center">iFitness</h1>
@@ -180,7 +180,7 @@ Spring 2026 - Team 1
 ---
 
 <p align="center">
-  <img src="Glossy purple _iF_ app icon.png" alt="iFitness" width="48" height="48" />
+  <img src="new_logo.png" alt="iFitness" width="48" height="48" />
   <br/>
   <sub>Built with Flutter, Firebase, and OpenAI</sub>
 </p>

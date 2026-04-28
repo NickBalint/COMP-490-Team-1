@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../main.dart' show routeObserver;
 import '../models/models.dart';
 import '../services/auth_service.dart';
+import '../services/notification_inbox_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/pst_time.dart';
+import 'notifications_screen.dart';
 import 'workout_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -14,29 +17,60 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with RouteAware {
   Map<String, Map<String, dynamic>> _weekStatuses = {};
+  int _weekCalories = 0;
   bool _statusesLoaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // _loadWeekStatuses is called in didChangeDependencies (runs right after initState)
-  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _statusesLoaded = false;
-    _loadWeekStatuses();
+    // Subscribe to the route observer so we get didPopNext whenever a route
+    // pushed on top of us (e.g. WorkoutDetailScreen) pops back.
+    final route = ModalRoute.of(context);
+    if (route is ModalRoute<void>) {
+      routeObserver.subscribe(this, route);
+    }
+    // Initial load only. Subsequent reloads are triggered by didPopNext.
+    if (!_statusesLoaded) {
+      _loadWeekStatuses();
+    }
+  }
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  /// Fires when a route pushed on top of HomeScreen pops back, exposing this
+  /// route again. Runs *before* HomeScreen is visible to the user, so we can
+  /// flip to skeleton state without a flash of stale data, then refresh.
+  @override
+  void didPopNext() {
+    setState(() => _statusesLoaded = false);
+    _refreshAfterReturn();
+  }
+
+  Future<void> _refreshAfterReturn() async {
+    if (!mounted) return;
+    await context.read<AuthService>().refreshUser();
+    if (!mounted) return;
+    await _loadWeekStatuses();
   }
 
   Future<void> _loadWeekStatuses() async {
-    final statuses =
-        await context.read<WorkoutService>().getWeekSessionStatuses();
+    final workoutService = context.read<WorkoutService>();
+    // Load both in parallel — they hit the same date range so cost is
+    // similar to a single roundtrip in practice.
+    final results = await Future.wait([
+      workoutService.getWeekSessionStatuses(),
+      workoutService.getWeekCaloriesBurned(),
+    ]);
     if (mounted) {
       setState(() {
-        _weekStatuses = statuses;
+        _weekStatuses = results[0] as Map<String, Map<String, dynamic>>;
+        _weekCalories = results[1] as int;
         _statusesLoaded = true;
       });
     }
@@ -90,17 +124,66 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: AppTheme.primaryColor.withAlpha(25),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.notifications_outlined,
-                              color: AppTheme.primaryColor,
-                            ),
+                          Consumer<NotificationInboxService>(
+                            builder: (context, inbox, _) {
+                              final count = inbox.unreadCount;
+                              return Material(
+                                color: AppTheme.primaryColor.withAlpha(25),
+                                borderRadius: BorderRadius.circular(12),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => const NotificationsScreen(),
+                                      ),
+                                    );
+                                  },
+                                  child: SizedBox(
+                                    width: 48,
+                                    height: 48,
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        const Icon(
+                                          Icons.notifications_outlined,
+                                          color: AppTheme.primaryColor,
+                                        ),
+                                        if (count > 0)
+                                          Positioned(
+                                            top: 8,
+                                            right: 8,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 5,
+                                                vertical: 2,
+                                              ),
+                                              constraints: const BoxConstraints(
+                                                minWidth: 16,
+                                                minHeight: 16,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: AppTheme.accentColor,
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                count > 9 ? '9+' : '$count',
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  height: 1.1,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -145,8 +228,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Icons.local_fire_department,
                                 ),
                                 _buildProgressItem(
-                                  user?.caloriesBurned ?? 0,
-                                  'Calories',
+                                  _weekCalories,
+                                  'Cal This Week',
                                   Icons.bolt,
                                 ),
                               ],
@@ -409,17 +492,12 @@ class _HomeScreenState extends State<HomeScreen> {
         sessionStatus == 'active' || sessionStatus == 'paused';
 
     return GestureDetector(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => WorkoutDetailScreen(workout: workout),
-          ),
-        );
-        if (!mounted) return;
-        await context.read<AuthService>().refreshUser();
-        await _loadWeekStatuses();
-      },
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => WorkoutDetailScreen(workout: workout),
+        ),
+      ),
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: AppTheme.cardDecorationOf(context),
@@ -602,17 +680,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return GestureDetector(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => WorkoutDetailScreen(workout: workout),
-          ),
-        );
-        if (!mounted) return;
-        await context.read<AuthService>().refreshUser();
-        await _loadWeekStatuses();
-      },
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => WorkoutDetailScreen(workout: workout),
+        ),
+      ),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: AppTheme.cardDecorationOf(context),

@@ -6,6 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'services/chat_service.dart';
+import 'services/notification_inbox_service.dart';
 import 'services/notification_service.dart';
 import 'services/workout_service.dart';
 import 'theme/app_theme.dart';
@@ -46,6 +47,11 @@ void main() async {
   runApp(FitnessAIApp(authService: authService, themeNotifier: themeNotifier));
 }
 
+/// Global route observer used by HomeScreen to refresh its data whenever a
+/// pushed route (e.g. WorkoutDetailScreen) pops back to it.
+final RouteObserver<ModalRoute<void>> routeObserver =
+    RouteObserver<ModalRoute<void>>();
+
 class FitnessAIApp extends StatelessWidget {
   final AuthService authService;
   final ThemeNotifier themeNotifier;
@@ -70,6 +76,13 @@ class FitnessAIApp extends StatelessWidget {
             return workoutService;
           },
         ),
+        ChangeNotifierProxyProvider<AuthService, NotificationInboxService>(
+          create: (_) => NotificationInboxService(),
+          update: (_, auth, inbox) {
+            inbox!.setUser(auth.currentUser?.uid);
+            return inbox;
+          },
+        ),
       ],
       child: Consumer<ThemeNotifier>(
         builder: (context, theme, _) {
@@ -79,6 +92,7 @@ class FitnessAIApp extends StatelessWidget {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: theme.themeMode,
+            navigatorObservers: [routeObserver],
             home: _getStartScreen(),
           );
         },

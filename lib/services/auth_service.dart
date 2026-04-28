@@ -261,6 +261,8 @@ class AuthService extends ChangeNotifier {
     await _firebaseAuth.signOut();
     _currentUser = null;
     _errorMessage = null;
+    _notificationsEnabled = false;
+    _darkModeEnabled = false;
     notifyListeners();
   }
 

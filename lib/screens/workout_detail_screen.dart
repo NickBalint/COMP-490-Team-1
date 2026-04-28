@@ -8,6 +8,8 @@ import '../theme/app_theme.dart';
 import '../theme/equipment_icons.dart';
 import '../utils/pst_time.dart';
 
+enum _StartOverChoice { countBoth, replace }
+
 class WorkoutDetailScreen extends StatefulWidget {
   final Workout workout;
 
@@ -195,6 +197,47 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   }
 
   Future<void> _startOver() async {
+    final workoutService = context.read<WorkoutService>();
+
+    // Resolve the session we're about to redo. _todayCompleted is normally
+    // set by _loadHistory; right after _justCompleted it may already be set
+    // (since _completeWorkout calls _loadHistory before showing the snack),
+    // but fall back to a fresh query to be safe.
+    WorkoutSession? prevSession = _todayCompleted;
+    if (prevSession == null) {
+      try {
+        prevSession =
+            await workoutService.getTodaySessionForWorkout(widget.workout.id);
+      } catch (_) {
+        prevSession = null;
+      }
+      if (!mounted) return;
+    }
+
+    final choice = await _showStartOverDialog(hasPrevSession: prevSession != null);
+    if (choice == null || !mounted) return;
+
+    if (choice == _StartOverChoice.replace && prevSession != null) {
+      try {
+        await workoutService.cancelCompletedSession(prevSession);
+        if (!mounted) return;
+        await context.read<AuthService>().refreshUser();
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to undo previous completion: $e'),
+            backgroundColor: AppTheme.accentColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+    }
+
     setState(() {
       _justCompleted = false;
       _completedSeconds = 0;
@@ -202,6 +245,114 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
       _displaySeconds = 0;
     });
     await _startWorkout();
+  }
+
+  Future<_StartOverChoice?> _showStartOverDialog({required bool hasPrevSession}) {
+    return showDialog<_StartOverChoice>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Start Over?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'How should this redo count toward your stats?',
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface.withAlpha(204),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _buildChoiceTile(
+                dialogContext: dialogContext,
+                icon: Icons.add_circle_outline,
+                iconColor: AppTheme.secondaryColor,
+                title: 'Count both',
+                subtitle: 'Extra credit: both completions count',
+                value: _StartOverChoice.countBoth,
+              ),
+              const SizedBox(height: 8),
+              _buildChoiceTile(
+                dialogContext: dialogContext,
+                icon: Icons.history,
+                iconColor: AppTheme.primaryColor,
+                title: 'Replace previous',
+                subtitle: hasPrevSession
+                    ? 'I clicked Finish by mistake'
+                    : 'No previous completion found to replace',
+                value: _StartOverChoice.replace,
+                enabled: hasPrevSession,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, null),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildChoiceTile({
+    required BuildContext dialogContext,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    required _StartOverChoice value,
+    bool enabled = true,
+  }) {
+    final theme = Theme.of(dialogContext);
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.4,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: enabled ? () => Navigator.pop(dialogContext, value) : null,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: theme.colorScheme.onSurface.withAlpha(40),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: iconColor, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurface.withAlpha(170),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _skipWorkout() async {

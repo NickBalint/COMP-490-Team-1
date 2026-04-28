@@ -14,7 +14,9 @@
       "Bash(python3:*)",
       "Bash(pip:*)",
       "Bash(python:*)",
-      "Bash(cd /E/COMP 591/New folder/COMP-490-Team-1)"
+      "Bash(cd /E/COMP 591/New folder/COMP-490-Team-1)",
+      "Bash(dart run:*)",
+      "Bash(flutter build *)"
     ]
   }
 }

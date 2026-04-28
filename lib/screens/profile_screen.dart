@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/ai_workout_service.dart';
 import '../services/auth_service.dart';
+import '../services/chat_service.dart';
 import '../services/notification_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
@@ -890,14 +891,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     const equipmentOptions = [
       'No Equipment',
       'Dumbbells',
-      'Resistance Bands',
-      'Yoga Mat',
-      'Pull-up Bar',
+      'Barbell',
       'Kettlebell',
-      'Jump Rope',
+      'Resistance Bands',
+      'Pull-up Bar',
+      'Yoga Mat',
+      'Bench',
+      'Cable Machine',
       'Stability Ball',
+      'Medicine Ball',
+      'Jump Rope',
+      'Battle Ropes',
       'Treadmill',
       'Exercise Bike',
+      'Rowing Machine',
+      'Foam Roller',
     ];
 
     showModalBottomSheet(
@@ -1032,39 +1040,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               children: equipmentOptions.map((eq) {
                                 final isSelected =
                                     selectedEquipment.contains(eq);
+                                final isNoEquipment = eq == 'No Equipment';
+                                final noEquipmentSelected =
+                                    selectedEquipment.contains('No Equipment');
+                                // Lock all other chips when "No Equipment" is selected.
+                                final isDisabled =
+                                    noEquipmentSelected && !isNoEquipment;
                                 return GestureDetector(
-                                  onTap: () {
-                                    setSheetState(() {
-                                      if (isSelected) {
-                                        selectedEquipment.remove(eq);
-                                      } else {
-                                        selectedEquipment.add(eq);
-                                      }
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? AppTheme.primaryColor
-                                          : Theme.of(context).colorScheme.surface,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
+                                  onTap: isDisabled
+                                      ? null
+                                      : () {
+                                          setSheetState(() {
+                                            if (isSelected) {
+                                              selectedEquipment.remove(eq);
+                                            } else {
+                                              if (isNoEquipment) {
+                                                // Selecting "No Equipment" clears every other selection.
+                                                selectedEquipment.clear();
+                                              } else {
+                                                // Selecting any real equipment clears "No Equipment".
+                                                selectedEquipment
+                                                    .remove('No Equipment');
+                                              }
+                                              selectedEquipment.add(eq);
+                                            }
+                                          });
+                                        },
+                                  child: Opacity(
+                                    opacity: isDisabled ? 0.4 : 1.0,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 10),
+                                      decoration: BoxDecoration(
                                         color: isSelected
                                             ? AppTheme.primaryColor
-                                            : Colors.grey.shade300,
+                                            : Theme.of(context).colorScheme.surface,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? AppTheme.primaryColor
+                                              : Colors.grey.shade300,
+                                        ),
                                       ),
-                                    ),
-                                    child: Text(
-                                      eq,
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? Colors.white
-                                            : Theme.of(context).colorScheme.onSurface,
-                                        fontWeight: isSelected
-                                            ? FontWeight.w600
-                                            : FontWeight.normal,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (isDisabled) ...[
+                                            const Icon(
+                                              Icons.lock_outline,
+                                              size: 16,
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
+                                          Text(
+                                            eq,
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : Theme.of(context).colorScheme.onSurface,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w600
+                                                  : FontWeight.normal,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -1613,9 +1652,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
-                await context.read<AuthService>().logOut();
-                if (!context.mounted) return;
-                Navigator.of(context).pushAndRemoveUntil(
+                // Capture services and navigator before awaiting
+                final chatService = context.read<ChatService>();
+                final authService = context.read<AuthService>();
+                final navigator = Navigator.of(context);
+
+                // Clear in-memory chat history so the next user doesn't see it
+                chatService.clearMessages();
+                // Cancel any scheduled workout reminders
+                await NotificationService().cancelAll();
+                await authService.logOut();
+                navigator.pushAndRemoveUntil(
                   MaterialPageRoute(builder: (_) => const LoginScreen()),
                   (route) => false,
                 );

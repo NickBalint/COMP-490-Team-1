@@ -302,43 +302,61 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   Widget _buildEquipmentChip(Map<String, dynamic> equipment) {
-    final isSelected = _selectedEquipment.contains(equipment['name']);
+    final name = equipment['name'] as String;
+    final isSelected = _selectedEquipment.contains(name);
+    final isNoEquipment = name == 'No Equipment';
+    final noEquipmentSelected = _selectedEquipment.contains('No Equipment');
+    // Lock all other chips when "No Equipment" is selected.  
+    final isDisabled = noEquipmentSelected && !isNoEquipment;
+
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          if (isSelected) {
-            _selectedEquipment.remove(equipment['name']);
-          } else {
-            _selectedEquipment.add(equipment['name']);
-          }
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primaryColor : Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? AppTheme.primaryColor : Colors.grey.shade300,
+      onTap: isDisabled
+          ? null
+          : () {
+              setState(() {
+                if (isSelected) {
+                  _selectedEquipment.remove(name);
+                } else {
+                  if (isNoEquipment) {
+                    // Selecting "No Equipment" clears every other selection.
+                    _selectedEquipment.clear();
+                  } else {
+                    // Selecting any real equipment clears "No Equipment".
+                    _selectedEquipment.remove('No Equipment');
+                  }
+                  _selectedEquipment.add(name);
+                }
+              });
+            },
+      child: Opacity(
+        opacity: isDisabled ? 0.4 : 1.0,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected ? AppTheme.primaryColor : Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSelected ? AppTheme.primaryColor : Colors.grey.shade300,
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              equipment['icon'],
-              size: 20,
-              color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              equipment['name'],
-              style: TextStyle(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isDisabled ? Icons.lock_outline : equipment['icon'],
+                size: 20,
                 color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Text(
+                name,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

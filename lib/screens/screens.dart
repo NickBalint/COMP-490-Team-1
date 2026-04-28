@@ -7,3 +7,4 @@ export 'main_navigation.dart';
 export 'home_screen.dart';
 export 'ai_assistant_screen.dart';
 export 'profile_screen.dart';
+export 'notifications_screen.dart';

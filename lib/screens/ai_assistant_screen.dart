@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 import '../models/models.dart';
+import '../services/auth_service.dart';
 import '../services/chat_service.dart';
 import '../services/workout_service.dart';
 import '../theme/app_theme.dart';
@@ -57,11 +58,16 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
 
     final chatService = context.read<ChatService>();
     final workoutService = context.read<WorkoutService>();
+    final authService = context.read<AuthService>();
     _messageController.clear();
 
     // sendMessage adds the user message, sets isLoading, calls API, then clears isLoading
     _scrollToBottom();
-    await chatService.sendMessage(text, workoutService: workoutService);
+    await chatService.sendMessage(
+      text,
+      workoutService: workoutService,
+      authService: authService,
+    );
     _scrollToBottom();
   }
 
@@ -75,7 +81,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: Image.asset(
-                'Glossy purple _iF_ app icon.png',
+                'new_logo.png',
                 width: 36,
                 height: 36,
               ),
@@ -163,7 +169,7 @@ class _AIAssistantScreenState extends State<AIAssistantScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: Image.asset(
-                'Glossy purple _iF_ app icon.png',
+                'new_logo.png',
                 width: 32,
                 height: 32,
               ),

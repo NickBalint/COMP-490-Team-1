@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import '../models/models.dart';
 import '../utils/pst_time.dart';
+import 'auth_service.dart';
 import 'workout_service.dart';
 
 class ChatService extends ChangeNotifier {
@@ -119,7 +120,13 @@ IMPORTANT:
 
   /// Sends a user message and gets an AI response.
   /// [workoutService] is passed from the screen to access/modify the active plan.
-  Future<void> sendMessage(String content, {WorkoutService? workoutService}) async {
+  /// [authService] is passed so the assistant can reference the user's stats
+  /// (workouts completed, streak, calories) in its responses.
+  Future<void> sendMessage(
+    String content, {
+    WorkoutService? workoutService,
+    AuthService? authService,
+  }) async {
     // Add user message
     final userMessage = ChatMessage(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -138,8 +145,8 @@ IMPORTANT:
         throw Exception('OpenAI API key not configured. Add your key to .env');
       }
 
-      // Build plan context
-      final planContext = _buildPlanContext(workoutService);
+      // Build plan + stats context
+      final planContext = await _buildPlanContext(workoutService, authService);
 
       // Build messages for API call
       final apiMessages = <Map<String, String>>[
@@ -242,19 +249,46 @@ IMPORTANT:
   }
 
   /// Builds a context string describing the user's current active workout plan.
-  String _buildPlanContext(WorkoutService? workoutService) {
+  Future<String> _buildPlanContext(
+    WorkoutService? workoutService,
+    AuthService? authService,
+  ) async {
     final now = PstTime.now();
     final todayName = PstTime.todayName();
     final dateStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final timeContext = 'Today is $todayName, $dateStr.';
 
+    // User progress stats — included whenever the user is logged in, even if
+    // they don't have a plan yet. Weekly calories are fetched live since the
+    // value isn't stored on the user document.
+    final user = authService?.currentUser;
+    String statsContext = '';
+    if (user != null) {
+      int weeklyCalories = 0;
+      if (workoutService != null) {
+        try {
+          weeklyCalories = await workoutService.getWeekCaloriesBurned();
+        } catch (_) {
+          // Non-fatal: omit weekly calories if the query fails.
+        }
+      }
+      statsContext = '''
+User progress stats:
+- Total workouts completed (all-time): ${user.workoutsCompleted}
+- Current workout streak: ${user.streakDays} (consecutive scheduled workouts completed without missing one)
+- Calories burned this week: $weeklyCalories
+- Calories burned all-time: ${user.caloriesBurned}
+- Fitness level: ${user.fitnessLevel ?? 'not set'}''';
+    }
+
     if (workoutService == null) {
-      return timeContext;
+      return statsContext.isEmpty ? timeContext : '$timeContext\n\n$statsContext';
     }
 
     final plan = workoutService.activePlan;
     if (plan == null) {
-      return '$timeContext\nThe user does not currently have an active workout plan.';
+      final base = '$timeContext\nThe user does not currently have an active workout plan.';
+      return statsContext.isEmpty ? base : '$base\n\n$statsContext';
     }
 
     final workoutsJson = plan.workouts.map((w) => {
@@ -280,16 +314,20 @@ IMPORTANT:
         .toList();
     final todayInfo = todaysWorkout.isNotEmpty
         ? 'Today\'s workout ($todayName): ${todaysWorkout.first.name}'
-        : 'Today ($todayName) is a rest day — no workout scheduled.';
+        : 'Today ($todayName) is a rest day, no workout scheduled.';
 
-    return '''$timeContext
-$todayInfo
-
-The user's current active workout plan:
+    final planSection = '''The user's current active workout plan:
 - Plan name: ${plan.name}
 - Fitness level: ${plan.fitnessLevel}
 - Equipment: ${plan.equipment.join(', ')}
 - Workouts: ${jsonEncode(workoutsJson)}''';
+
+    final sections = <String>[
+      '$timeContext\n$todayInfo',
+      if (statsContext.isNotEmpty) statsContext,
+      planSection,
+    ];
+    return sections.join('\n\n');
   }
 
   /// Parses action blocks from the AI response, executes them, and returns the display text.
